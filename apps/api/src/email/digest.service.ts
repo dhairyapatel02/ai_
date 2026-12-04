@@ -7,6 +7,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { DigestBuilder } from './digest-builder.service';
 import { renderDigest } from './digest-template';
 import { EMAIL_TRANSPORT, type DigestJobData } from './email.constants';
+import { listUnsubscribeHeaders } from './unsubscribe-token';
 
 import type { Env } from '../config/env';
 import type { EmailTransport } from './transports';
@@ -97,7 +98,7 @@ export class DigestService {
         subject: rendered.subject,
         html: rendered.html,
         text: rendered.text,
-        headers: { 'List-Unsubscribe': `<${content.links.unsubscribe}>` },
+        headers: listUnsubscribeHeaders(content.links.unsubscribe),
       });
     } catch (error) {
       await this.record(

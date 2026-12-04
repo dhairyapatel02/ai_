@@ -71,3 +71,17 @@ export function verifyUnsubscribeToken(
   if (c.e * 1000 <= now.getTime()) return { ok: false, reason: 'expired' };
   return { ok: true, claims: { userId: c.u, list: c.l, exp: c.e } };
 }
+
+/**
+ * RFC 8058 headers for an email whose visible unsubscribe link is `pageUrl`
+ * (`<WEB_URL>/unsubscribe?token=…`): mailbox providers POST to the web app's one-click handler
+ * (`/api/unsubscribe/one-click`, same token), people clicking the link get the confirmation page
+ * (GAP-21, P14).
+ */
+export function listUnsubscribeHeaders(pageUrl: string): Record<string, string> {
+  const oneClick = pageUrl.replace('/unsubscribe?', '/api/unsubscribe/one-click?');
+  return {
+    'List-Unsubscribe': `<${oneClick}>`,
+    'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+  };
+}
