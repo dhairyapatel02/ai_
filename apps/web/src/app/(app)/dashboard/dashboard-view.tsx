@@ -511,7 +511,11 @@ function HeatmapPanel() {
 function MetricDefinitionText({ metricKey }: { metricKey: string }) {
   const definitions = useDefinitions();
   const definition = definitions.data?.metrics.find((m) => m.key === metricKey)?.definition;
-  return <>{definition ?? 'Computed from your connected sources (included repositories and projects).'}</>;
+  return (
+    <>
+      {definition ?? 'Computed from your connected sources (included repositories and projects).'}
+    </>
+  );
 }
 
 function MetricCard({
