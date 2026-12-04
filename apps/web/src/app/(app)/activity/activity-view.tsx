@@ -467,7 +467,10 @@ function evidenceItemParam(item: EvidenceItem): string | null {
   if (item.kind === 'pull_request') return `pr_merged:${item.id}`;
   if (item.kind === 'commit') return `commit:${item.id}`;
   if (item.kind === 'issue') return `issue:${item.id}`;
-  return null; // reviews open on GitHub (the evidence item has no PR id for the drawer)
+  // Reviews open the reviewed PR in the drawer (GAP-15); older APIs send no PR id.
+  if (item.kind === 'review' && item.pullRequestId)
+    return `review:${item.id}:${item.pullRequestId}`;
+  return null;
 }
 
 /** `?metric=` (from the explain drawer, FLOWS F9): the records behind a metric (A-2). */
@@ -587,7 +590,7 @@ function EvidenceList({ metric }: { metric: string }) {
                               className={cls}
                             >
                               {body}
-                              <span className="sr-only">(opens on GitHub)</span>
+                              <span className="sr-only">(opens in a new tab)</span>
                             </a>
                           ) : (
                             <div className={cls}>{body}</div>

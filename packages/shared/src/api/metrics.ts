@@ -287,6 +287,8 @@ export const EvidenceItem = z.object({
   repo: z.string().nullable(),
   url: z.url().nullable(),
   occurredAt: Timestamp,
+  /** Reviews only: the reviewed PR, so the Activity drawer can open it (GAP-15). */
+  pullRequestId: Id.optional(),
 });
 export type EvidenceItem = z.infer<typeof EvidenceItem>;
 

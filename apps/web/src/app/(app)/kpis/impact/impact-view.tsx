@@ -242,7 +242,7 @@ function EvidenceRefLink({
         target="_blank"
         rel="noopener noreferrer"
         className={cn(cls, 'hover:text-foreground')}
-        aria-label={`Evidence ${refId}: ${item.title} (opens on GitHub)`}
+        aria-label={`Evidence ${refId}: ${item.title} (opens in a new tab)`}
       >
         {refId.replace(/^[A-Z]+-(?:[^/]+\/)?/, '')}
       </a>

@@ -38,7 +38,7 @@ describe('/api/unsubscribe/one-click (RFC 8058, GAP-21)', () => {
     expect(res.status).toBe(200);
     expect(await res.text()).toBe('');
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    const [target, init] = fetchMock.mock.calls[0]!;
+    const [target, init] = fetchMock.mock.calls[0];
     expect(target).toBe('http://api.internal:4000/api/notifications/unsubscribe');
     expect(init?.body).toBe(JSON.stringify({ token: 'abc.def' }));
     expect(init?.headers).toEqual({ 'content-type': 'application/json' });
@@ -59,7 +59,7 @@ describe('/api/unsubscribe/one-click (RFC 8058, GAP-21)', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('GET (a person opening the link) redirects to the confirmation page and changes nothing', async () => {
+  it('GET (a person opening the link) redirects to the confirmation page and changes nothing', () => {
     const res = GET(new Request(url('abc.def')));
     expect(res.status).toBe(303);
     expect(res.headers.get('location')).toBe('http://localhost:3000/unsubscribe?token=abc.def');

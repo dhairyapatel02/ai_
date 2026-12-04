@@ -144,7 +144,7 @@ function Evidence({
                   className="truncate text-sm font-medium hover:underline"
                 >
                   {e.title}
-                  <span className="sr-only"> (opens on GitHub)</span>
+                  <span className="sr-only"> (opens in a new tab)</span>
                 </a>
               ) : (
                 <span className="truncate text-sm font-medium">{e.title}</span>

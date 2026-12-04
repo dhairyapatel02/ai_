@@ -255,6 +255,30 @@ describe('ActivityView (S7)', () => {
     });
   });
 
+  it('GAP-15: review evidence with a PR id opens the drawer instead of the provider', async () => {
+    setUrl('/activity?metric=prs_reviewed');
+    routes({
+      'GET /metrics/evidence': {
+        data: [
+          {
+            ref: 'REV-acme/web-app#139',
+            kind: 'review',
+            id: 'cmwm1mj5a00rv387dreview001',
+            title: 'Payments: idempotent intent creation',
+            repo: 'acme/web-app',
+            url: 'https://github.com/acme/web-app/pull/139',
+            occurredAt: '2026-11-12T10:00:00.000Z',
+            pullRequestId: 'cmwm1mj5a00ed387dlpnt9dzr',
+          },
+        ],
+        meta: { nextCursor: null, hasMore: false, total: 1, truncated: false },
+      },
+    });
+    renderWithQuery(<ActivityView />);
+    const row = await screen.findByRole('button', { name: /Payments: idempotent intent creation/ });
+    expect(row).toBeInTheDocument();
+  });
+
   it('helpers: type filter mapping and day grouping', () => {
     expect(typesFor('all')).toBeUndefined();
     expect(typesFor('commit')).toEqual(['commit']);

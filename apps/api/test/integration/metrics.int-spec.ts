@@ -523,6 +523,11 @@ describe('Metrics engine API (integration)', () => {
         kind: 'review',
         ref: expect.stringMatching(/^REV-acme\/r1#\d+$/),
       });
+      // GAP-15: review evidence names the reviewed PR (the user's own review row points at it).
+      const review = await t.prisma.pullRequestReview.findUniqueOrThrow({
+        where: { id: reviews.body.data[0].id },
+      });
+      expect(reviews.body.data[0].pullRequestId).toBe(review.pullRequestId);
       const commits = await get(
         '/api/metrics/evidence?metric=commits&period=month:2026-10',
         as,
