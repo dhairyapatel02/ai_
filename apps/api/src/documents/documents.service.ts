@@ -257,16 +257,16 @@ export class DocumentsService {
       }
     }
     if (!this.generator.configured) throw notConfigured();
-    await this.usage.assertQuota(userId, 'generations');
-
-    const doc = await this.prisma.generatedDocument.create({
-      data: {
-        userId,
-        type: toTypeEnum(prepared.type),
-        status: DocumentStatus.PENDING,
-        ...generationColumns(prepared),
-      },
-    });
+    const doc = await this.usage.withQuota(userId, 'generations', (tx) =>
+      tx.generatedDocument.create({
+        data: {
+          userId,
+          type: toTypeEnum(prepared.type),
+          status: DocumentStatus.PENDING,
+          ...generationColumns(prepared),
+        },
+      }),
+    );
     await this.events.publish(doc.id, 'status', { status: 'pending', version: 1 });
     await this.queue.enqueueGenerate({ documentId: doc.id, version: 1 });
     return { status: 201, document: toSummary(doc), cached: false, streamUrl: streamUrl(doc.id) };
@@ -302,17 +302,17 @@ export class DocumentsService {
     const merged = { ...(doc.options as Record<string, unknown>), ...(input.options ?? {}), type };
     const prepared = await this.inputs.prepareStudio(userId, merged, input.section);
     if (!this.generator.configured) throw notConfigured();
-    await this.usage.assertQuota(userId, 'generations');
-
     const version = doc.currentVersion + 1;
-    const updated = await this.prisma.generatedDocument.updateMany({
-      where: { id: doc.id, userId, status: { notIn: ACTIVE } },
-      data: {
-        status: DocumentStatus.PENDING,
-        errorCode: null,
-        ...generationColumns(prepared),
-      },
-    });
+    const updated = await this.usage.withQuota(userId, 'generations', (tx) =>
+      tx.generatedDocument.updateMany({
+        where: { id: doc.id, userId, status: { notIn: ACTIVE } },
+        data: {
+          status: DocumentStatus.PENDING,
+          errorCode: null,
+          ...generationColumns(prepared),
+        },
+      }),
+    );
     if (updated.count === 0) {
       throw new AppException('GENERATION_IN_PROGRESS', 'The document is being generated.', {
         documentId: doc.id,
