@@ -29,10 +29,12 @@ export const WEBHOOK_PATHS = [
  */
 export function configureApp(
   app: INestApplication,
-  env: Pick<Env, 'WEB_ORIGINS' | 'NODE_ENV'>,
+  env: Pick<Env, 'WEB_ORIGINS' | 'NODE_ENV'> & Partial<Pick<Env, 'TRUST_PROXY_HOPS'>>,
 ): void {
   const server = app.getHttpAdapter().getInstance() as express.Express;
   server.disable('x-powered-by');
+  // `req.ip` (rate limits, webhook signature cap) is the client only when the hop count is right.
+  server.set('trust proxy', env.TRUST_PROXY_HOPS ?? 0);
 
   app.useLogger(app.get(Logger));
 

@@ -227,6 +227,10 @@ export const envSchema = z
       )
       .pipe(z.array(z.string().regex(/^[A-Za-z0-9_-]{1,64}$/, 'must be user ids'))),
     // How long SIGTERM waits for in-flight HTTP requests and queue jobs before exiting (ms).
+    // Reverse proxies in front of the API (load balancer, ingress): Express `trust proxy` hop
+    // count. 0 = use the socket address. Set it to the real number of hops in production, or every
+    // client shares the proxy's IP for rate limits and the webhook signature cap (P14).
+    TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(10).default(0),
     SHUTDOWN_GRACE_MS: z.coerce.number().int().min(0).max(600_000).default(25_000),
     // Daily `maintenance.retention` job (DATA_MODEL_V2 §6). Windows are overridable.
     RETENTION_ENABLED: booleanString.default(true),
