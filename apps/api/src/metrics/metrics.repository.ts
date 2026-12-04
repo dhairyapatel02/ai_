@@ -308,6 +308,27 @@ export class MetricsRepository {
     }
   }
 
+  /** Deletes the given cached score rows (exact periods) of one score version (PERF-06). */
+  async deleteScores(
+    userId: string,
+    scoreVersion: string,
+    periods: { periodType: PeriodType; startDate: string; endDate: string }[],
+  ): Promise<number> {
+    if (periods.length === 0) return 0;
+    const { count } = await this.prisma.impactScore.deleteMany({
+      where: {
+        userId,
+        scoreVersion,
+        OR: periods.map((p) => ({
+          periodType: p.periodType,
+          periodStart: dateOnly(p.startDate),
+          periodEnd: dateOnly(p.endDate),
+        })),
+      },
+    });
+    return count;
+  }
+
   /** Invalidates cached scores whose period overlaps `[fromDate, toDate]` (ARCHITECTURE_V2 §7). */
   async deleteOverlappingScores(userId: string, fromDate: string, toDate: string): Promise<number> {
     const { count } = await this.prisma.impactScore.deleteMany({

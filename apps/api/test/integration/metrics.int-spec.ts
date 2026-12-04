@@ -4,6 +4,7 @@ import { Queue } from 'bullmq';
 import request from 'supertest';
 
 import { AiClient } from '../../src/ai/ai-client';
+import { MetricsDataVersion } from '../../src/metrics/data-version.service';
 import { computeImpact } from '../../src/metrics/impact';
 import { MetricsQueueService } from '../../src/metrics/metrics-queue.service';
 import { MetricsRecomputeService } from '../../src/metrics/metrics-recompute.service';
@@ -294,6 +295,29 @@ describe('Metrics engine API (integration)', () => {
       expect(second.body.data.computedAt).toBe(d.computedAt); // cache hit
       // JSONB does not keep key order; the values are identical.
       expect(second.body.data.inputs).toEqual(d.inputs);
+    });
+
+    it('PERF-06: a score computed while a recompute ran is served but not cached', async () => {
+      const { as, user } = await goldenUser();
+      const repo = t.app.get(MetricsRepository);
+      const version = t.app.get(MetricsDataVersion);
+      const original = repo.loadFacts.bind(repo);
+      // A recompute bumps the data version after this GET read it, while it loads facts.
+      const spy = jest.spyOn(repo, 'loadFacts').mockImplementationOnce(async (...args) => {
+        const facts = await original(...args);
+        await version.bump(user.id);
+        return facts;
+      });
+      try {
+        const res = await get('/api/impact?period=month:2026-10', as).expect(200);
+        expect(res.body.data.overall).toBe(64);
+        expect(await t.prisma.impactScore.count({ where: { userId: user.id } })).toBe(0);
+      } finally {
+        spy.mockRestore();
+      }
+      // Without a concurrent recompute the next request caches as usual.
+      await get('/api/impact?period=month:2026-10', as).expect(200);
+      expect(await t.prisma.impactScore.count({ where: { userId: user.id } })).toBe(1);
     });
 
     it('returns insufficient_data with the §5 copy when there is too little activity', async () => {

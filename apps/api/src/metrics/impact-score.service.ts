@@ -4,9 +4,10 @@ import {
   localRangeToUtc,
   type ResolvedPeriod,
 } from '@devimpact/shared';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { PeriodType, ScoreStatus, type Prisma } from '@prisma/client';
 
+import { MetricsDataVersion } from './data-version.service';
 import { renderExplanation } from './impact';
 import { computeMetrics, type MetricWindow } from './metric-definitions';
 import { MetricsRepository } from './metrics.repository';
@@ -46,7 +47,11 @@ export function windowOfPeriod(period: ResolvedPeriod): MetricWindow {
  */
 @Injectable()
 export class ImpactScoreService {
-  constructor(private readonly repo: MetricsRepository) {}
+  constructor(
+    private readonly repo: MetricsRepository,
+    // Optional so offline scripts (seed, recompute) can construct the service without Redis.
+    @Optional() private readonly dataVersion?: MetricsDataVersion,
+  ) {}
 
   async scoresFor(userId: string, periods: ResolvedPeriod[]): Promise<PeriodScore[]> {
     if (periods.length === 0) return [];
@@ -82,11 +87,25 @@ export class ImpactScoreService {
       const windows = misses.map(windowOfPeriod);
       const start = new Date(Math.min(...windows.map((w) => w.start.getTime())));
       const end = new Date(Math.max(...windows.map((w) => w.endExclusive.getTime())));
+      const versionBefore = await this.dataVersion?.current(userId);
       const facts = await this.repo.loadFacts(userId, start, end);
       // Pure computation is synchronous; the cache writes run concurrently.
       const scores = await Promise.all(
         misses.map((period, i) => this.computeAndStore(userId, period, facts, windows[i])),
       );
+      // A recompute ran meanwhile: these rows may predate its data — serve them once, don't keep
+      // them (PERF-06). Rows written after this check are removed by that recompute's invalidation.
+      if (this.dataVersion && (await this.dataVersion.current(userId)) !== versionBefore) {
+        await this.repo.deleteScores(
+          userId,
+          SCORE_VERSION,
+          misses.map((p) => ({
+            periodType: toPeriodTypeEnum(p.type),
+            startDate: p.startDate,
+            endDate: p.endDate,
+          })),
+        );
+      }
       for (const score of scores) {
         const { period } = score;
         computed.set(keyOf(toPeriodTypeEnum(period.type), period.startDate, period.endDate), score);
