@@ -324,6 +324,39 @@ describe('P14 security hardening (integration)', () => {
     },
   );
 
+  it('two users connecting the same provider account at once: one wins, the other gets 409 (identity uniqueness)', async () => {
+    const users = [await f.user(), await f.user()];
+    registerAccount('linear', 'shared-linear-token');
+    const states = await Promise.all(
+      users.map(async (u) => {
+        const start = await request(server())
+          .post('/api/integrations/linear/connect')
+          .set('authorization', bearer(u.id))
+          .send({})
+          .expect(200);
+        fake.codes.set(`code-${u.id}`, {
+          provider: 'linear',
+          accessToken: 'shared-linear-token',
+          refreshToken: null,
+        });
+        return new URL(start.body.data.url).searchParams.get('state');
+      }),
+    );
+    const results = await Promise.all(
+      users.map((u, i) =>
+        request(server())
+          .post('/api/integrations/linear/callback')
+          .set('authorization', bearer(u.id))
+          .send({ code: `code-${u.id}`, state: states[i] }),
+      ),
+    );
+    expect(results.map((r) => r.status).sort()).toEqual([201, 409]);
+    expect(results.find((r) => r.status === 409)?.body.error.code).toBe(
+      'INTEGRATION_ACCOUNT_IN_USE',
+    );
+    expect(await t.prisma.integration.count({ where: { provider: 'LINEAR' } })).toBe(1);
+  });
+
   it('parallel generations at limit − 1 start exactly one document (quota race, SEC-23)', async () => {
     const user = await f.user();
     await seedOctoberActivity(f, user.id);

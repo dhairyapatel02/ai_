@@ -194,6 +194,14 @@ export class ProviderConnectService {
       result = await this.store(userId, kind, payload.i, baseUrl, token, account);
     } catch (error) {
       await provider.revokeToken(token.accessToken, baseUrl).catch(() => false);
+      // Two users connecting the same provider account at the same moment: the second insert
+      // hits the unique index (P14 identity-uniqueness check) — same answer as the sequential case.
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        throw new AppException(
+          'INTEGRATION_ACCOUNT_IN_USE',
+          `This ${PROVIDER_LABELS[kind]} account is already connected to another DevImpact account`,
+        );
+      }
       throw error;
     }
     const syncRun = await this.sync.requestSync(userId, {
