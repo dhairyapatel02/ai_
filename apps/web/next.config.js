@@ -36,6 +36,27 @@ const nextConfig = (phase) => ({
       ? {}
       : { resolveAlias: { '@devimpact/shared': '../../packages/shared/src/index.ts' } }),
   },
+  // Security headers on every response (SEC-08). The CSP itself is per request (src/proxy.ts).
+  // Kept in sync with src/lib/security-headers.ts `staticSecurityHeaders` (unit-tested there).
+  async headers() {
+    const production = process.env.NODE_ENV === 'production';
+    const https = (process.env.WEB_URL ?? '').split(',')[0].trim().startsWith('https://');
+    const headers = [
+      { key: 'X-Content-Type-Options', value: 'nosniff' },
+      { key: 'X-Frame-Options', value: 'DENY' },
+      { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+      {
+        key: 'Permissions-Policy',
+        value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()',
+      },
+      { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
+      { key: 'X-DNS-Prefetch-Control', value: 'off' },
+      ...(production && https
+        ? [{ key: 'Strict-Transport-Security', value: 'max-age=31536000; includeSubDomains' }]
+        : []),
+    ];
+    return [{ source: '/:path*', headers }];
+  },
   // Transitional v0.1 routes → IA routes (design/IA.md §2). Removed once nothing links to them.
   async redirects() {
     return [
