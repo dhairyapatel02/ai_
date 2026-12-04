@@ -180,7 +180,7 @@ export function ImpactScoreCard({
                 </div>
                 <ImpactBands score={score} />
                 <p className="text-caption text-subtle-foreground">
-                  Signal from your GitHub activity — not a judgement of your performance.
+                  Signal from your connected sources — not a judgement of your performance.
                 </p>
               </div>
             ) : (
@@ -214,7 +214,7 @@ export function ImpactScoreCard({
                 <PopoverContent className="w-80 text-sm" align="start">
                   <p className="whitespace-pre-line text-muted-foreground">
                     {explanation ??
-                      'A weighted summary of four dimensions — Delivery, Quality, Collaboration and Ownership — computed deterministically from your GitHub activity. It is signal, not a judgement of your performance.'}
+                      'A weighted summary of four dimensions — Delivery, Quality, Collaboration and Ownership — computed deterministically from your connected sources. It is signal, not a judgement of your performance.'}
                   </p>
                   {detailHref ? (
                     <Link

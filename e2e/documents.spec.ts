@@ -115,7 +115,7 @@ test.describe('document studio (P11)', () => {
     await waitReady(page);
     await expect(page.getByRole('heading', { name: 'Key contributions' })).toBeVisible();
     await expect(
-      page.getByText('Calculated by DevImpact from your GitHub data — not written by AI.'),
+      page.getByText('Calculated by DevImpact from your connected sources — not written by AI.'),
     ).toBeVisible();
     const appraisalPdf = await exportAs(page, 'Download PDF');
     expect(appraisalPdf.name).toBe('appraisal-2026-Q3-v1.pdf');

@@ -119,7 +119,7 @@ describe('DocumentView (S16)', () => {
       'Next goals',
     ]);
     expect(
-      screen.getByText('Calculated by DevImpact from your GitHub data — not written by AI.'),
+      screen.getByText('Calculated by DevImpact from your connected sources — not written by AI.'),
     ).toBeInTheDocument();
     expect(screen.getByTestId('coverage-badge')).toHaveTextContent('92% of claims cited');
     expect(screen.getByText('1 claim has no evidence')).toBeInTheDocument();

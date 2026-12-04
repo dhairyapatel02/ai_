@@ -93,7 +93,7 @@ function lede(c: DigestContent): string {
   const repos = v('repos_contributed');
   const pr = (x: number) => (x === 1 ? 'pull request' : 'pull requests');
   if (merged === 0 && reviewed === 0 && v('commits') === 0) {
-    return 'A quiet week on GitHub — no merged pull requests, reviews or commits.';
+    return 'A quiet week — no merged pull requests, reviews or commits.';
   }
   return `You merged ${n(merged)} ${pr(merged)} and reviewed ${n(reviewed)} across ${n(repos)} ${repos === 1 ? 'repository' : 'repositories'}.`;
 }
@@ -127,7 +127,7 @@ export function renderDigest(c: DigestContent): RenderedEmail {
     `<tr><td style="padding:20px 0 4px;font-size:14px;font-weight:600;color:${C.fg}">${esc(title)}</td></tr>${rows}`;
 
   const notableHtml = c.notable.length
-    ? section('Notable pull requests', c.notable.map((i) => item(i, 'Open on GitHub')).join(''))
+    ? section('Notable pull requests', c.notable.map((i) => item(i, 'Open')).join(''))
     : '';
   const suggestionsHtml = section(
     'Worth capturing',
@@ -151,7 +151,7 @@ export function renderDigest(c: DigestContent): RenderedEmail {
 <tr><td style="padding:12px 0 0;font-size:14px;line-height:21px;color:${C.fg}">Hi ${esc(name)}, ${esc(lede(c))}</td></tr>
 ${summaryHtml}
 <tr><td style="padding:16px 0 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>${metricCells}</tr></table></td></tr>
-<tr><td style="padding:6px 0 0;font-size:11px;color:${C.subtle}">Numbers come from the DevImpact metrics engine, not the AI. Signal from your GitHub activity — not a judgement of your performance.</td></tr>
+<tr><td style="padding:6px 0 0;font-size:11px;color:${C.subtle}">Numbers come from the DevImpact metrics engine, not the AI. Signal from your connected sources — not a judgement of your performance.</td></tr>
 ${achievementsLine}
 ${notableHtml}
 ${suggestionsHtml}

@@ -97,7 +97,7 @@ describe('ImpactView (S9)', () => {
       String(fx.impact.data.overall),
     );
     expect(
-      screen.getByText(/a summary of signals from your GitHub activity in November 2026/),
+      screen.getByText(/a summary of signals from your connected sources in November 2026/),
     ).toBeInTheDocument();
     expect(
       await screen.findByRole('img', { name: /Line chart of impact score/ }),

@@ -367,7 +367,7 @@ function KeyNumbers() {
             info={
               <>
                 A weighted summary of Delivery, Quality, Collaboration and Ownership, computed from
-                your GitHub activity. Signal, not a judgement of your performance.{' '}
+                your connected sources. Signal, not a judgement of your performance.{' '}
                 <Link href="/kpis/impact" className="text-link underline underline-offset-2">
                   See details
                 </Link>
@@ -511,7 +511,7 @@ function HeatmapPanel() {
 function MetricDefinitionText({ metricKey }: { metricKey: string }) {
   const definitions = useDefinitions();
   const definition = definitions.data?.metrics.find((m) => m.key === metricKey)?.definition;
-  return <>{definition ?? 'Computed from your GitHub activity in included repositories.'}</>;
+  return <>{definition ?? 'Computed from your connected sources (included repositories and projects).'}</>;
 }
 
 function MetricCard({

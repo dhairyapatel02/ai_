@@ -217,7 +217,7 @@ describe('digest template', () => {
       suggestions: [],
       summary: null,
     });
-    expect(quiet.text).toContain('A quiet week on GitHub');
+    expect(quiet.text).toContain('A quiet week — no merged');
     expect(quiet.html).toContain('No merged PRs waiting to become achievements');
     expect(esc(`<'&">`)).toBe('&lt;&#39;&amp;&quot;&gt;');
     expect(clean('a\u0000b\n\nc', 10)).toBe('ab c');

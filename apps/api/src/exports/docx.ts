@@ -167,7 +167,7 @@ export async function renderDocx(doc: ExportDocument, size: PageSize = 'A4'): Pr
           new TextRun(' · '),
           new ExternalHyperlink({
             link: f.url,
-            children: [new TextRun({ text: 'GitHub', style: 'Hyperlink' })],
+            children: [new TextRun({ text: 'Source', style: 'Hyperlink' })],
           }),
         );
       }
@@ -179,7 +179,7 @@ export async function renderDocx(doc: ExportDocument, size: PageSize = 'A4'): Pr
     title: cleanText(doc.title),
     subject: cleanText(doc.subtitle),
     creator: 'DevImpact',
-    description: 'Written with DevImpact from GitHub activity',
+    description: 'Written with DevImpact from your connected sources',
     styles: {
       default: {
         document: {
