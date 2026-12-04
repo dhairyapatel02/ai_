@@ -16,7 +16,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { errorMessage, isApiError } from '@/lib/api/errors';
 import { useMe } from '@/lib/api/hooks';
-import { CONNECT_ERRORS } from '@/lib/onboarding';
+import { CONNECT_ERRORS, isConnectedIntegration } from '@/lib/onboarding';
 
 function connectErrorKey(error: unknown): keyof typeof CONNECT_ERRORS {
   if (!isApiError(error)) return 'failed';
@@ -51,7 +51,7 @@ export function ConnectStep({ error }: { error?: string }) {
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState<{ title: string; body: string } | null>(null);
   const notice = startError ?? (error ? (CONNECT_ERRORS[error] ?? CONNECT_ERRORS.failed) : null);
-  const connected = me.data?.integrations.find((i) => i.status === 'active');
+  const connected = me.data?.integrations.find(isConnectedIntegration);
 
   const install = async () => {
     setStarting(true);

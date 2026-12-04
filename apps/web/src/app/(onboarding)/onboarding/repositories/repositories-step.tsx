@@ -22,6 +22,7 @@ import {
   useUpdateSettings,
 } from '@/lib/api/hooks';
 import { formatRelative } from '@/lib/format';
+import { isConnectedIntegration } from '@/lib/onboarding';
 
 import type { RepositoryDto } from '@devimpact/shared';
 
@@ -53,7 +54,7 @@ export function RepositoriesStep() {
   useSaveOnboardingStep('repositories');
   const router = useRouter();
   const integrations = useIntegrations();
-  const integration = integrations.data?.find((i) => i.status === 'active');
+  const integration = integrations.data?.find(isConnectedIntegration);
   const sync = useSyncStatus({ enabled: Boolean(integration) });
   const discovering =
     sync.data?.currentRun?.stage === 'repositories' || sync.data?.currentRun?.stage === 'prepare';

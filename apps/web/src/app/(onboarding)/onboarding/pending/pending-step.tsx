@@ -10,6 +10,7 @@ import { startGitHubConnect, useSaveOnboardingStep } from '@/components/onboardi
 import { Button } from '@/components/ui/button';
 import { errorMessage } from '@/lib/api/errors';
 import { useIntegrations } from '@/lib/api/hooks';
+import { isConnectedIntegration } from '@/lib/onboarding';
 
 const ADMIN_MESSAGE =
   'Hi — could you approve the DevImpact GitHub App for our organization? It needs read-only access to pull requests, reviews and commits so I can track my own engineering impact. You can review the request in the organization settings on GitHub, under GitHub Apps → Pending requests.';
@@ -21,7 +22,7 @@ export function PendingStep() {
   const integrations = useIntegrations();
   const [checking, setChecking] = useState(false);
   const [installing, setInstalling] = useState(false);
-  const active = integrations.data?.find((i) => i.status === 'active');
+  const active = integrations.data?.find(isConnectedIntegration);
   const orgs = active?.installations.filter((i) => i.accountType === 'Organization') ?? [];
 
   const copy = async () => {
