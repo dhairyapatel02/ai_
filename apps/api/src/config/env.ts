@@ -207,6 +207,41 @@ export const envSchema = z
       .default('dev-only-unsubscribe-secret-change-me-0123456789'),
     UNSUBSCRIBE_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).max(365).default(60),
 
+    // ── Observability & operations (P14, D-031). All optional; error tracking is off without a DSN.
+    // Sentry-compatible DSN for the API and worker (errors only; PII scrubbed before sending).
+    SENTRY_DSN: optionalString,
+    // Environment + release tags on every event (default: NODE_ENV / package version).
+    SENTRY_ENVIRONMENT: optionalString,
+    SENTRY_RELEASE: optionalString,
+    // Bearer token for `GET /api/metrics` (Prometheus text format). Unset = endpoint disabled (404).
+    METRICS_TOKEN: optionalString,
+    // Better Auth user ids (comma-separated) allowed to open Bull Board at /api/admin/queues.
+    ADMIN_USER_IDS: z
+      .string()
+      .optional()
+      .transform((value) =>
+        (value ?? '')
+          .split(',')
+          .map((id) => id.trim())
+          .filter(Boolean),
+      )
+      .pipe(z.array(z.string().regex(/^[A-Za-z0-9_-]{1,64}$/, 'must be user ids'))),
+    // How long SIGTERM waits for in-flight HTTP requests and queue jobs before exiting (ms).
+    SHUTDOWN_GRACE_MS: z.coerce.number().int().min(0).max(600_000).default(25_000),
+    // Daily `maintenance.retention` job (DATA_MODEL_V2 §6). Windows are overridable.
+    RETENTION_ENABLED: booleanString.default(true),
+    RETENTION_SYNC_RUNS_DAYS: z.coerce.number().int().min(1).default(90),
+    RETENTION_SYNC_RUNS_PER_INTEGRATION: z.coerce.number().int().min(1).default(200),
+    RETENTION_WEBHOOK_DELIVERIES_DAYS: z.coerce.number().int().min(1).default(14),
+    RETENTION_DIGEST_DELIVERIES_DAYS: z.coerce.number().int().min(1).default(365),
+    RETENTION_AI_USAGE_MONTHS: z.coerce.number().int().min(1).default(13),
+    RETENTION_OLD_SCORES_MONTHS: z.coerce.number().int().min(1).default(13),
+    RETENTION_SESSIONS_GRACE_DAYS: z.coerce.number().int().min(0).default(7),
+    // Webhook hardening (SEC-19): one webhook-triggered sync per integration per cooldown, and a
+    // per-IP cap on deliveries that fail signature verification.
+    WEBHOOK_SYNC_COOLDOWN_SECONDS: z.coerce.number().int().min(0).default(300),
+    WEBHOOK_INVALID_SIGNATURES_PER_MINUTE: z.coerce.number().int().min(1).default(30),
+
     // Token encryption at rest (ADR-0005).
     TOKEN_ENCRYPTION_KEYS: tokenKeyList,
     TOKEN_ENCRYPTION_ACTIVE_KEY: z.coerce.number().int().nonnegative(),
@@ -247,6 +282,33 @@ export const envSchema = z
         path: ['EMAIL_TRANSPORT'],
         message: '"memory" is for tests only; use smtp or resend in production',
       });
+    }
+    if (env.NODE_ENV === 'production') {
+      // SEC-18: the GitHub App always delivers webhooks; without the secret every delivery is
+      // rejected (401) and real-time sync silently stops. Required once the App is configured.
+      if (env.GITHUB_APP_ID && !env.GITHUB_WEBHOOK_SECRET) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['GITHUB_WEBHOOK_SECRET'],
+          message: 'is required in production when the GitHub App (GITHUB_APP_ID) is configured',
+        });
+      }
+      // Optional provider webhooks (daily polling otherwise): when set, they must be strong.
+      for (const key of [
+        'GITHUB_WEBHOOK_SECRET',
+        'GITLAB_WEBHOOK_SECRET',
+        'JIRA_WEBHOOK_SECRET',
+        'LINEAR_WEBHOOK_SECRET',
+      ] as const) {
+        const value = env[key];
+        if (value !== undefined && value.length < 20) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [key],
+            message: 'must be at least 20 characters in production',
+          });
+        }
+      }
     }
     if (!env.TOKEN_ENCRYPTION_KEYS.has(env.TOKEN_ENCRYPTION_ACTIVE_KEY)) {
       ctx.addIssue({

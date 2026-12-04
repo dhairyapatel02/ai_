@@ -26,6 +26,8 @@ export async function resetRedisState(): Promise<void> {
       'devimpact:doc-events:*',
       'devimpact:doc-cancel:*',
       'devimpact:sse:*',
+      'devimpact:webhook-invalid:*',
+      'devimpact:webhook-sync:*',
       'devimpact-test:*',
     ]) {
       const keys = await redis.keys(pattern);

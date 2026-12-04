@@ -56,7 +56,11 @@ export class MetricsScheduler implements OnApplicationBootstrap {
   async nightly(now = new Date()): Promise<{ queued: number; full: number }> {
     // user-scope: the nightly job deliberately scans every user with an active integration.
     const integrations = await this.prisma.integration.findMany({
-      where: { status: IntegrationStatus.ACTIVE },
+      where: {
+        status: {
+          in: [IntegrationStatus.ACTIVE, IntegrationStatus.ERROR, IntegrationStatus.SUSPENDED],
+        },
+      },
       select: { userId: true },
       distinct: ['userId'],
     });

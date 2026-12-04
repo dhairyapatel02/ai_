@@ -8,6 +8,7 @@ import { SyncTargetedService } from './sync-targeted.service';
 import { SYNC_JOB_ATTEMPTS, SYNC_JOBS, SYNC_QUEUE, type SyncJobData } from './sync.constants';
 
 import type { TargetedJobData } from '../webhooks/webhooks.service';
+import type { WebhookTrailingJobData } from './sync-targeted.service';
 
 /**
  * Consumer of the `sync` queue (worker process; also the API when RUN_WORKER_IN_API=true).
@@ -47,6 +48,8 @@ export class SyncProcessor extends WorkerHost {
         return { ok: true };
       case SYNC_JOBS.fanout:
         return this.scheduler.fanout(new Date());
+      case SYNC_JOBS.webhookTrailing:
+        return this.targeted.runTrailing(job.data as unknown as WebhookTrailingJobData);
       default:
         this.logger.warn({ name: job.name }, 'Unknown sync job ignored');
         return null;

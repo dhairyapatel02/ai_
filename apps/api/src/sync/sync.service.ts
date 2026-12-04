@@ -31,6 +31,7 @@ import {
   SYNC_JOBS,
   SYNC_QUEUE,
   type SyncJobData,
+  isSyncable,
   syncJobId,
 } from './sync.constants';
 
@@ -252,10 +253,9 @@ export class SyncService {
       currentRun: current ? toSyncRunDto(current) : null,
       lastRun: last ? toSyncRunDto(last) : null,
       lastSuccessfulAt: integration.lastSuccessfulSyncAt?.toISOString() ?? null,
-      nextScheduledAt:
-        integration.status === IntegrationStatus.ACTIVE
-          ? nextSlotAfter(integration.scheduleSlotMinute, now).toISOString()
-          : null,
+      nextScheduledAt: isSyncable(integration.status)
+        ? nextSlotAfter(integration.scheduleSlotMinute, now).toISOString()
+        : null,
     };
   }
 

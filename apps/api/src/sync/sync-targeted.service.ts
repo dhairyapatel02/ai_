@@ -1,4 +1,6 @@
+import { InjectQueue } from '@nestjs/bullmq';
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import {
   IntegrationStatus,
   Provider,
@@ -8,24 +10,40 @@ import {
   SyncTrigger,
   WebhookStatus,
 } from '@prisma/client';
+import { Queue } from 'bullmq';
+import Redis from 'ioredis';
 
 import { MetricsQueueService } from '../metrics/metrics-queue.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { PROVIDER_ENUM } from '../providers/provider-registry';
 import { ProviderAuthError } from '../providers/provider.errors';
 import { ACTIVITY_PROVIDER } from '../providers/providers.module';
+import { REDIS_CLIENT } from '../redis/redis.module';
 import { IntegrationTokensService } from './integration-tokens.service';
 import { SyncEngine } from './sync-engine.service';
 import { SyncWriter, type WriteScope } from './sync-writer';
-import { CURSOR_OVERLAP_MS } from './sync.constants';
+import {
+  CURSOR_OVERLAP_MS,
+  SYNCABLE_STATUSES,
+  SYNC_JOBS,
+  isSyncable,
+  SYNC_QUEUE,
+  webhookTrailingJobId,
+} from './sync.constants';
 import { SyncService } from './sync.service';
 
+import type { Env } from '../config/env';
 import type { TargetedJobData } from '../webhooks/webhooks.service';
 import type {
   ActivityProvider,
   NormalizedRepository,
   ProviderWebhookEvent,
 } from '@devimpact/shared';
+
+export interface WebhookTrailingJobData {
+  userId: string;
+  integrationId: string;
+}
 
 interface Target {
   id: string;
@@ -75,6 +93,9 @@ export class SyncTargetedService {
     private readonly metrics: MetricsQueueService,
     private readonly sync: SyncService,
     @Inject(ACTIVITY_PROVIDER) private readonly provider: ActivityProvider,
+    @Inject(REDIS_CLIENT) private readonly redis: Redis,
+    @InjectQueue(SYNC_QUEUE) private readonly queue: Queue,
+    private readonly config: ConfigService<Env, true>,
   ) {}
 
   async handle(data: TargetedJobData, attempt = { number: 1, max: 1 }): Promise<void> {
@@ -111,7 +132,7 @@ export class SyncTargetedService {
     return this.prisma.integration.findMany({
       where: {
         provider: Provider.GITHUB,
-        status: IntegrationStatus.ACTIVE,
+        status: { in: SYNCABLE_STATUSES },
         OR: [
           ...(ids.length ? [{ externalAccountId: { in: ids } }] : []),
           ...names.map((login) => ({
@@ -141,7 +162,7 @@ export class SyncTargetedService {
             number: event.number,
             isAuthoredByUser: false,
             repository: { externalId: event.repository.externalId },
-            integration: { status: IntegrationStatus.ACTIVE },
+            integration: { status: { in: SYNCABLE_STATUSES } },
           },
           select: { integration: { select: TARGET_SELECT } },
         });
@@ -195,7 +216,7 @@ export class SyncTargetedService {
     const rows = await this.prisma.integration.findMany({
       where: {
         provider,
-        status: IntegrationStatus.ACTIVE,
+        status: { in: SYNCABLE_STATUSES },
         OR: [
           ...(accounts.length ? [{ externalAccountId: { in: accounts } }] : []),
           ...(repos.length
@@ -208,16 +229,76 @@ export class SyncTargetedService {
     });
     for (const row of rows) {
       if (event.siteId && !siteMatches(row.config, event.siteId)) continue;
-      try {
-        await this.sync.requestSync(row.userId, {
-          integrationId: row.id,
-          trigger: SyncTrigger.WEBHOOK,
-          reuseActive: true,
-        });
-      } catch (error) {
-        this.logger.warn({ integrationId: row.id, err: error }, 'Webhook sync not queued');
-      }
+      await this.coalescedSync(row.userId, row.id);
     }
+  }
+
+  /**
+   * At most one webhook-triggered sync per integration per cooldown window (SEC-19): the first
+   * event of a window syncs at once (leading edge); later events schedule one trailing sync at the
+   * end of the window (job id per window, so a burst of N deliveries queues at most two runs).
+   * A holder of a deployment-wide webhook secret therefore cannot amplify provider API usage.
+   */
+  async coalescedSync(userId: string, integrationId: string, now = Date.now()): Promise<void> {
+    const cooldownMs = this.config.get('WEBHOOK_SYNC_COOLDOWN_SECONDS', { infer: true }) * 1000;
+    const key = `webhook-sync:${integrationId}`;
+    const leading =
+      cooldownMs === 0 || (await this.redis.set(key, String(now), 'PX', cooldownMs, 'NX')) === 'OK';
+    if (leading) {
+      await this.runTrailing({ userId, integrationId });
+      return;
+    }
+    const startedAt = Number(await this.redis.get(key)) || now;
+    const windowEnd = startedAt + cooldownMs;
+    await this.queue.add(
+      SYNC_JOBS.webhookTrailing,
+      { userId, integrationId } satisfies WebhookTrailingJobData,
+      {
+        jobId: webhookTrailingJobId(integrationId, windowEnd),
+        delay: Math.max(0, windowEnd - now),
+        removeOnComplete: true,
+        removeOnFail: { age: 86_400 },
+      },
+    );
+  }
+
+  /** Incremental sync for a webhook (reuses an active run). Never throws for expected states. */
+  async runTrailing(data: WebhookTrailingJobData): Promise<{ ok: boolean }> {
+    try {
+      await this.sync.requestSync(data.userId, {
+        integrationId: data.integrationId,
+        trigger: SyncTrigger.WEBHOOK,
+        reuseActive: true,
+      });
+      return { ok: true };
+    } catch (error) {
+      this.logger.warn(
+        { integrationId: data.integrationId, err: error },
+        'Webhook sync not queued',
+      );
+      return { ok: false };
+    }
+  }
+
+  /**
+   * SUSPENDED (DATA-11): every installation of the integration is suspended, so nothing can sync;
+   * unsuspending any installation makes it ACTIVE again. Other states are left alone.
+   */
+  private async updateSuspension(target: Target): Promise<void> {
+    // user-scope: installations of an integration whose owner was resolved from the webhook.
+    const installations = await this.prisma.gitHubInstallation.findMany({
+      where: { integrationId: target.id, integration: { userId: target.userId } },
+      select: { suspendedAt: true },
+    });
+    const allSuspended = installations.length > 0 && installations.every((i) => i.suspendedAt);
+    await this.prisma.integration.updateMany({
+      where: allSuspended
+        ? { id: target.id, userId: target.userId, status: { in: SYNCABLE_STATUSES } }
+        : { id: target.id, userId: target.userId, status: IntegrationStatus.SUSPENDED },
+      data: allSuspended
+        ? { status: IntegrationStatus.SUSPENDED, statusReason: 'ALL_INSTALLATIONS_SUSPENDED' }
+        : { status: IntegrationStatus.ACTIVE, statusReason: null },
+    });
   }
 
   /** Runs `fn` inside a TARGETED SyncRun so webhook work is visible in sync history. */
@@ -335,13 +416,19 @@ export class SyncTargetedService {
     if (!target.externalAccountId) return;
     const authorId = target.externalAccountId;
     await this.withRun(target, deliveryId, SyncStage.COMMITS, async (scope) => {
-      const ref = await this.writer.transaction(async (tx) => {
-        const { refs } = await this.writer.upsertRepositories(tx, scope, [repository], {
-          withActivity: true,
-        });
-        return refs.get(repository.externalId);
+      // SEC-21: a push payload's `author.username` comes from the commit author *email*, which
+      // anyone can set. Never create a repository from a push — only repositories the user's own
+      // token already discovered (and that are included) are refreshed; new ones arrive with the
+      // next per-user sync, like installation events (P06 security review).
+      const ref = await this.prisma.repository.findFirst({
+        where: {
+          userId: scope.userId,
+          integrationId: scope.integrationId,
+          externalId: repository.externalId,
+        },
+        select: { id: true, included: true, accessible: true },
       });
-      if (!ref?.included || !ref.accessible) return null; // excluded repositories are not imported
+      if (!ref?.included || !ref.accessible) return null; // unknown or excluded: not imported
       const until = new Date();
       const since = new Date(
         (earliest ?? new Date(until.getTime() - 86_400_000)).getTime() - CURSOR_OVERLAP_MS,
@@ -435,6 +522,7 @@ export class SyncTargetedService {
           create: { integrationId: target.id, installationId, ...data },
           update: data,
         });
+        await this.updateSuspension(target);
       }
       await this.writer.transaction(async (tx) => {
         if (grantsAccess && granted.length) {
@@ -481,7 +569,7 @@ export class SyncTargetedService {
           });
         }
       });
-      if (grantsAccess && target.status === IntegrationStatus.ACTIVE) {
+      if (grantsAccess && isSyncable(target.status)) {
         // Newly granted repositories are discovered with the user's token (GitHub filters them).
         try {
           await this.sync.requestSync(target.userId, {

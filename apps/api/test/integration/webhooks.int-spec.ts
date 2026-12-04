@@ -208,6 +208,44 @@ describe('POST /api/webhooks/github (integration)', () => {
     expect(await queue().getJob(targetedJobId(other.id))).toBeUndefined();
   });
 
+  it('a push to a repository the user never synced creates nothing (spoofed author email, SEC-21)', async () => {
+    const { user } = await syncedUser();
+    const reposBefore = await t.prisma.repository.count({ where: { userId: user.id } });
+    const commitsBefore = await t.prisma.commit.count({ where: { userId: user.id } });
+    gh.dataset.commits.push({
+      sha: 'b000000000000000000000000000000000000009',
+      repo: 'mallory/spoof',
+      authorNodeId: 'U_octo',
+      message: 'feat: shipped a rocket',
+      authoredAt: new Date().toISOString(),
+      additions: 5,
+      deletions: 0,
+    });
+    const payload = loadWebhook('push');
+    payload.repository = {
+      ...(payload.repository as Record<string, unknown>),
+      id: 999_999,
+      node_id: 'R_mallory_spoof',
+      name: 'spoof',
+      full_name: 'mallory/spoof',
+      owner: { login: 'mallory' },
+      private: false,
+    };
+    payload.commits = [
+      {
+        id: 'b000000000000000000000000000000000000009',
+        timestamp: new Date().toISOString(),
+        // GitHub resolves `username` from the author email — anyone can claim the victim's.
+        author: { username: 'octo' },
+      },
+    ];
+    const { req, id } = send('push', payload);
+    await req.expect(202);
+    await process(id);
+    expect(await t.prisma.repository.count({ where: { userId: user.id } })).toBe(reposBefore);
+    expect(await t.prisma.commit.count({ where: { userId: user.id } })).toBe(commitsBefore);
+  });
+
   it('installation_repositories.removed marks private repositories inaccessible', async () => {
     const { user } = await syncedUser();
     const { req, id } = send(
