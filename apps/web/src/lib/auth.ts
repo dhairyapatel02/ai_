@@ -64,7 +64,13 @@ function createAuth() {
     plugins: [
       // Short-lived EdDSA API tokens verified by NestJS via /api/auth/jwks (ADR-0003).
       jwt({
-        jwks: { keyPairConfig: { alg: 'EdDSA', crv: 'Ed25519' } },
+        jwks: {
+          keyPairConfig: { alg: 'EdDSA', crv: 'Ed25519' },
+          // P14 (D-031): rotate the signing key every 90 days. Retired keys stay in the JWKS for a
+          // day (tokens live 15 minutes); the API refetches the JWKS on an unknown `kid`.
+          rotationInterval: 90 * 24 * 60 * 60,
+          gracePeriod: 24 * 60 * 60,
+        },
         jwt: {
           issuer: env.AUTH_JWT_ISSUER,
           audience: env.AUTH_JWT_AUDIENCE,
