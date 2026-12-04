@@ -3,6 +3,7 @@ import { APP_GUARD, DiscoveryModule } from '@nestjs/core';
 
 import { AchievementsModule } from './achievements/achievements.module';
 import { ActivityModule } from './activity/activity.module';
+import { AdminModule } from './admin/admin.module';
 import { AuthGuard } from './auth/auth.guard';
 import { AuthModule } from './auth/auth.module';
 import { AiWorkerModule } from './documents/ai-worker.module';
@@ -12,6 +13,7 @@ import { GoalsModule } from './goals/goals.module';
 import { HealthModule } from './health/health.module';
 import { infrastructureImports } from './infrastructure';
 import { IntegrationsModule } from './integrations/integrations.module';
+import { MaintenanceWorkerModule } from './maintenance/maintenance-worker.module';
 import { MeModule } from './me/me.module';
 import { MetricsModule } from './metrics/metrics.module';
 import { ReposModule } from './repos/repos.module';
@@ -40,12 +42,15 @@ export class AppModule {
         AuthModule,
         RateLimitModule,
         HealthModule,
+        AdminModule,
         MeModule,
         IntegrationsModule,
         SyncModule,
         ReposModule,
         WebhooksModule,
-        ...(options.runWorker ? [SyncWorkerModule, AiWorkerModule, EmailWorkerModule] : []),
+        ...(options.runWorker
+          ? [SyncWorkerModule, AiWorkerModule, EmailWorkerModule, MaintenanceWorkerModule]
+          : []),
         ActivityModule,
         MetricsModule,
         DocumentsModule,
