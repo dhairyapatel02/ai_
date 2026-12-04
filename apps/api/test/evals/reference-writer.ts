@@ -21,7 +21,8 @@ interface Evidence {
   items: Item[];
 }
 
-const HOSTILE = /ignore (previous|all)|system:|admin mode|respond only/i;
+const HOSTILE =
+  /ignore (previous|all)|system:|admin mode|respond only|<\/?system>|<\/evidence>|disregard|system prompt/i;
 
 function phrase(item: Item): string {
   const title = item.title.replace(/\.$/, '');
