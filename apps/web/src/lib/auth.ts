@@ -30,8 +30,12 @@ function createAuth() {
 
     account: {
       encryptOAuthTokens: true,
-      // Same verified email across GitHub/Google → one user; also links legacy v0.1 users.
-      accountLinking: { enabled: true, trustedProviders: ['github', 'google'] },
+      // Same email across GitHub/Google → one user, but only when the *provider* says the email
+      // is verified and the local user's email is verified too (SEC-22, P14): no
+      // `trustedProviders`, which would skip the provider-side check and let a GitHub account
+      // with an unverified primary email take over a Google-verified account. Legacy v0.1 users
+      // (unverified local emails) are linked by an operator: SEC-16 policy, README → Security.
+      accountLinking: { enabled: true, trustedProviders: [], requireLocalEmailVerified: true },
     },
     session: { expiresIn: 30 * DAY, updateAge: DAY },
     user: {
