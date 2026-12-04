@@ -160,6 +160,35 @@ export class ActivityService {
    * them. Every achievement of a day shares one feed time (local noon), so the keyset condition
    * is a date bound plus the synthetic-id tie-break used by the other sources.
    */
+  /** Achievement filter of the feed (dates are local days), without the keyset condition. */
+  private achievementWhere(
+    userId: string,
+    timezone: string,
+    range: Range,
+    q: string | undefined,
+  ): Prisma.AchievementWhereInput {
+    const occurredOn: Prisma.DateTimeFilter = {};
+    const dbDate = (d: string) => new Date(`${d}T00:00:00.000Z`);
+    if (range?.gte) occurredOn.gte = dbDate(localDateOf(range.gte, timezone));
+    if (range?.lt) occurredOn.lte = dbDate(localDateOf(new Date(range.lt.getTime() - 1), timezone));
+    return {
+      userId,
+      ...(q ? { title: { contains: q, mode: 'insensitive' } } : {}),
+      AND: [range ? { occurredOn } : {}],
+    };
+  }
+
+  private achievementCount(
+    userId: string,
+    timezone: string,
+    range: Range,
+    q: string | undefined,
+  ): Promise<number> {
+    return this.prisma.achievement.count({
+      where: this.achievementWhere(userId, timezone, range, q),
+    });
+  }
+
   private async achievementFeed(
     userId: string,
     timezone: string,
@@ -168,10 +197,7 @@ export class ActivityService {
     q: string | undefined,
     take: number,
   ): Promise<FeedItem[]> {
-    const occurredOn: Prisma.DateTimeFilter = {};
     const dbDate = (d: string) => new Date(`${d}T00:00:00.000Z`);
-    if (range?.gte) occurredOn.gte = dbDate(localDateOf(range.gte, timezone));
-    if (range?.lt) occurredOn.lte = dbDate(localDateOf(new Date(range.lt.getTime() - 1), timezone));
     const keyset: Prisma.AchievementWhereInput[] = [];
     if (key) {
       const t = new Date(key.t);
@@ -189,12 +215,9 @@ export class ActivityService {
         keyset.push({ OR: [{ occurredOn: { lt: dbDate(keyDate) } }, ...sameDay] });
       }
     }
+    const base = this.achievementWhere(userId, timezone, range, q);
     const rows = await this.prisma.achievement.findMany({
-      where: {
-        userId,
-        ...(q ? { title: { contains: q, mode: 'insensitive' } } : {}),
-        AND: [range ? { occurredOn } : {}, ...keyset],
-      },
+      where: { ...base, AND: [...(base.AND as Prisma.AchievementWhereInput[]), ...keyset] },
       select: { id: true, title: true, category: true, impact: true, occurredOn: true },
       orderBy: [{ occurredOn: 'desc' }, { id: 'desc' }],
       take,
@@ -244,116 +267,139 @@ export class ActivityService {
       repository: REPO_SELECT,
     } as const;
 
-    const [commits, opened, merged, closed, reviews, achievements] = await Promise.all([
-      types.has('commit')
-        ? this.prisma.commit.findMany({
-            where: {
-              userId,
-              parentsCount: { lte: 1 },
-              repository,
-              ...(query.q ? { messageHeadline: title } : {}),
-              AND: [range ? { authoredAt: range } : {}, feedAfter('authoredAt', 'commit', key)],
-            },
-            include: { repository: REPO_SELECT },
-            orderBy: order('authoredAt'),
-            take,
-          })
-        : [],
-      types.has('pr_opened')
-        ? this.prisma.pullRequest.findMany({
-            where: {
-              ...authored,
-              userId,
-              ...(query.q ? { title } : {}),
-              AND: [
-                range ? { createdAtRemote: range } : {},
-                feedAfter('createdAtRemote', 'pr_opened', key),
-              ],
-            },
-            select: prSelect,
-            orderBy: order('createdAtRemote'),
-            take,
-          })
-        : [],
-      types.has('pr_merged')
-        ? this.prisma.pullRequest.findMany({
-            where: {
-              ...authored,
-              userId,
-              ...(query.q ? { title } : {}),
-              mergedAt: { not: null },
-              AND: [range ? { mergedAt: range } : {}, feedAfter('mergedAt', 'pr_merged', key)],
-            },
-            select: prSelect,
-            orderBy: order('mergedAt'),
-            take,
-          })
-        : [],
-      types.has('pr_closed')
-        ? this.prisma.pullRequest.findMany({
-            where: {
-              ...authored,
-              userId,
-              ...(query.q ? { title } : {}),
-              mergedAt: null,
-              closedAt: { not: null },
-              AND: [range ? { closedAt: range } : {}, feedAfter('closedAt', 'pr_closed', key)],
-            },
-            select: prSelect,
-            orderBy: order('closedAt'),
-            take,
-          })
-        : [],
-      types.has('review')
-        ? this.prisma.pullRequestReview.findMany({
-            where: {
-              userId,
-              pullRequest: {
-                isAuthoredByUser: false,
-                legacyStub: false,
-                repository,
-                ...(query.q ? { title } : {}),
-              },
-              AND: [range ? { submittedAt: range } : {}, feedAfter('submittedAt', 'review', key)],
-            },
-            include: {
-              pullRequest: {
-                select: {
-                  id: true,
-                  number: true,
-                  title: true,
-                  url: true,
-                  authorLogin: true,
-                  repository: REPO_SELECT,
+    // Filters per source; `k` adds the keyset condition (omitted for the first-page counts).
+    const issueProviders = this.issueProviders(query);
+    const where = {
+      commit: (k?: CursorKey): Prisma.CommitWhereInput => ({
+        userId,
+        parentsCount: { lte: 1 },
+        repository,
+        ...(query.q ? { messageHeadline: title } : {}),
+        AND: [range ? { authoredAt: range } : {}, feedAfter('authoredAt', 'commit', k)],
+      }),
+      pr_opened: (k?: CursorKey): Prisma.PullRequestWhereInput => ({
+        ...authored,
+        userId,
+        ...(query.q ? { title } : {}),
+        AND: [
+          range ? { createdAtRemote: range } : {},
+          feedAfter('createdAtRemote', 'pr_opened', k),
+        ],
+      }),
+      pr_merged: (k?: CursorKey): Prisma.PullRequestWhereInput => ({
+        ...authored,
+        userId,
+        ...(query.q ? { title } : {}),
+        mergedAt: { not: null },
+        AND: [range ? { mergedAt: range } : {}, feedAfter('mergedAt', 'pr_merged', k)],
+      }),
+      pr_closed: (k?: CursorKey): Prisma.PullRequestWhereInput => ({
+        ...authored,
+        userId,
+        ...(query.q ? { title } : {}),
+        mergedAt: null,
+        closedAt: { not: null },
+        AND: [range ? { closedAt: range } : {}, feedAfter('closedAt', 'pr_closed', k)],
+      }),
+      review: (k?: CursorKey): Prisma.PullRequestReviewWhereInput => ({
+        userId,
+        pullRequest: {
+          isAuthoredByUser: false,
+          legacyStub: false,
+          repository,
+          ...(query.q ? { title } : {}),
+        },
+        AND: [range ? { submittedAt: range } : {}, feedAfter('submittedAt', 'review', k)],
+      }),
+      // Completed issues (Jira / Linear, P13): no repository, so a repository filter excludes them.
+      issue: (k?: CursorKey): Prisma.IssueWhereInput => ({
+        userId,
+        status: IssueStatus.DONE,
+        completedAt: { not: null },
+        integration: { provider: { in: issueProviders } },
+        ...(query.q ? { title } : {}),
+        AND: [range ? { completedAt: range } : {}, feedAfter('completedAt', 'issue', k)],
+      }),
+    };
+    const wants = {
+      commit: types.has('commit'),
+      pr_opened: types.has('pr_opened'),
+      pr_merged: types.has('pr_merged'),
+      pr_closed: types.has('pr_closed'),
+      review: types.has('review'),
+      achievement: types.has('achievement') && !query.repoIds?.length && !query.providers?.length,
+      issue: types.has('issue') && !query.repoIds?.length && issueProviders.length > 0,
+    };
+
+    const [commits, opened, merged, closed, reviews, achievements, issues, total] =
+      await Promise.all([
+        wants.commit
+          ? this.prisma.commit.findMany({
+              where: where.commit(key),
+              include: { repository: REPO_SELECT },
+              orderBy: order('authoredAt'),
+              take,
+            })
+          : [],
+        wants.pr_opened
+          ? this.prisma.pullRequest.findMany({
+              where: where.pr_opened(key),
+              select: prSelect,
+              orderBy: order('createdAtRemote'),
+              take,
+            })
+          : [],
+        wants.pr_merged
+          ? this.prisma.pullRequest.findMany({
+              where: where.pr_merged(key),
+              select: prSelect,
+              orderBy: order('mergedAt'),
+              take,
+            })
+          : [],
+        wants.pr_closed
+          ? this.prisma.pullRequest.findMany({
+              where: where.pr_closed(key),
+              select: prSelect,
+              orderBy: order('closedAt'),
+              take,
+            })
+          : [],
+        wants.review
+          ? this.prisma.pullRequestReview.findMany({
+              where: where.review(key),
+              include: {
+                pullRequest: {
+                  select: {
+                    id: true,
+                    number: true,
+                    title: true,
+                    url: true,
+                    authorLogin: true,
+                    repository: REPO_SELECT,
+                  },
                 },
               },
-            },
-            orderBy: order('submittedAt'),
-            take,
-          })
-        : [],
-      types.has('achievement') && !query.repoIds?.length && !query.providers?.length
-        ? this.achievementFeed(userId, timezone, range, key, query.q, take)
-        : [],
-    ]);
-    // Completed issues (Jira / Linear, P13): no repository, so a repository filter excludes them.
-    const issueProviders = this.issueProviders(query);
-    const issues =
-      types.has('issue') && !query.repoIds?.length && issueProviders.length > 0
-        ? await this.prisma.issue.findMany({
-            where: {
-              userId,
-              status: IssueStatus.DONE,
-              completedAt: { not: null },
-              integration: { provider: { in: issueProviders } },
-              ...(query.q ? { title } : {}),
-              AND: [range ? { completedAt: range } : {}, feedAfter('completedAt', 'issue', key)],
-            },
-            include: { integration: { select: { provider: true } } },
-            orderBy: order('completedAt'),
-            take,
-          })
-        : [];
+              orderBy: order('submittedAt'),
+              take,
+            })
+          : [],
+        wants.achievement ? this.achievementFeed(userId, timezone, range, key, query.q, take) : [],
+        wants.issue
+          ? this.prisma.issue.findMany({
+              where: where.issue(key),
+              include: { integration: { select: { provider: true } } },
+              orderBy: order('completedAt'),
+              take,
+            })
+          : [],
+        // GAP-14: the first page carries the exact total ("40 of 112"); later pages omit it.
+        key
+          ? undefined
+          : this.feedTotal(where, wants, () =>
+              this.achievementCount(userId, timezone, range, query.q),
+            ),
+      ]);
 
     const items: FeedItem[] = [
       ...achievements.map((a) => ({ ...a, provider: null })),
@@ -453,8 +499,37 @@ export class ActivityService {
       meta: {
         nextCursor: hasMore && last ? encodeCursor({ t: last.occurredAt, id: last.id }) : null,
         hasMore,
+        ...(total === undefined ? {} : { total }),
       },
     };
+  }
+
+  /** Exact item count of a feed query without its cursor (first page only, GAP-14). */
+  private async feedTotal(
+    where: {
+      commit: () => Prisma.CommitWhereInput;
+      pr_opened: () => Prisma.PullRequestWhereInput;
+      pr_merged: () => Prisma.PullRequestWhereInput;
+      pr_closed: () => Prisma.PullRequestWhereInput;
+      review: () => Prisma.PullRequestReviewWhereInput;
+      issue: () => Prisma.IssueWhereInput;
+    },
+    wants: Record<
+      'commit' | 'pr_opened' | 'pr_merged' | 'pr_closed' | 'review' | 'achievement' | 'issue',
+      boolean
+    >,
+    achievements: () => Promise<number>,
+  ): Promise<number> {
+    const counts = await Promise.all([
+      wants.commit ? this.prisma.commit.count({ where: where.commit() }) : 0,
+      wants.pr_opened ? this.prisma.pullRequest.count({ where: where.pr_opened() }) : 0,
+      wants.pr_merged ? this.prisma.pullRequest.count({ where: where.pr_merged() }) : 0,
+      wants.pr_closed ? this.prisma.pullRequest.count({ where: where.pr_closed() }) : 0,
+      wants.review ? this.prisma.pullRequestReview.count({ where: where.review() }) : 0,
+      wants.issue ? this.prisma.issue.count({ where: where.issue() }) : 0,
+      wants.achievement ? achievements() : 0,
+    ]);
+    return counts.reduce((a, b) => a + b, 0);
   }
 
   // ── Pull requests ──────────────────────────────────────────────────────────────────────

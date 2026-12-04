@@ -96,6 +96,14 @@ describe('ActivityView (S7)', () => {
     expect(screen.getByRole('heading', { name: 'Wed, Nov 18' })).toBeInTheDocument();
   });
 
+  it('GAP-14: shows the exact total from the first page when the API sends it', async () => {
+    routes({ 'GET /activity/feed': { ...fx.feed, meta: { ...fx.feed.meta, total: 112 } } });
+    renderWithQuery(<ActivityView />);
+    expect(await screen.findAllByTestId('feed-item')).toHaveLength(40);
+    expect(screen.getByText(/112 items/)).toBeInTheDocument();
+    expect(screen.getByText('40 of 112 shown')).toBeInTheDocument();
+  });
+
   it('URL filters: type chips set ?type= and send API types; ?q and ?repo are forwarded', async () => {
     const repo = fx.repos.data.find((r) => r.included)!;
     setUrl(`/activity?type=prs&q=refund&repo=${repo.id}`);

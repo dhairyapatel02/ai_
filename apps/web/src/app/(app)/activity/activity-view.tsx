@@ -196,10 +196,14 @@ function ActivityFeed() {
     );
   }
 
+  // The first page carries the exact total (GAP-14); older APIs omit it ("40+ items").
+  const feedTotal = feed.data?.pages[0]?.meta.total;
   const countLabel = feed.data
-    ? feed.hasNextPage
-      ? `${items.length.toLocaleString('en-US')}+ items`
-      : plural(items.length, 'item')
+    ? feedTotal !== undefined
+      ? plural(feedTotal, 'item')
+      : feed.hasNextPage
+        ? `${items.length.toLocaleString('en-US')}+ items`
+        : plural(items.length, 'item')
     : null;
 
   return (
@@ -301,7 +305,9 @@ function ActivityFeed() {
                 ) : null}
                 <span className="text-caption text-subtle-foreground">
                   {feed.hasNextPage
-                    ? `${items.length.toLocaleString('en-US')} shown`
+                    ? feedTotal !== undefined
+                      ? `${items.length.toLocaleString('en-US')} of ${feedTotal.toLocaleString('en-US')} shown`
+                      : `${items.length.toLocaleString('en-US')} shown`
                     : isBackfilling(sync.data)
                       ? 'More history is still importing'
                       : `All ${plural(items.length, 'item')} shown`}
