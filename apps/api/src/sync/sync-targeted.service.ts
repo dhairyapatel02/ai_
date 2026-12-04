@@ -21,7 +21,7 @@ import { ACTIVITY_PROVIDER } from '../providers/providers.module';
 import { REDIS_CLIENT } from '../redis/redis.module';
 import { IntegrationTokensService } from './integration-tokens.service';
 import { SyncEngine } from './sync-engine.service';
-import { SyncWriter, type WriteScope } from './sync-writer';
+import { recomputeFrom, SyncWriter, type WriteScope } from './sync-writer';
 import {
   CURSOR_OVERLAP_MS,
   SYNCABLE_STATUSES,
@@ -321,7 +321,8 @@ export class SyncTargetedService {
       },
     });
     try {
-      const range = await fn({ userId: target.userId, integrationId: target.id });
+      const scope: WriteScope = { userId: target.userId, integrationId: target.id };
+      const range = await fn(scope);
       await this.prisma.syncRun.updateMany({
         where: { id: run.id, userId: target.userId },
         data: {
@@ -334,7 +335,7 @@ export class SyncTargetedService {
       if (range) {
         await this.metrics.enqueueRecompute({
           userId: target.userId,
-          from: range.from.toISOString(),
+          from: recomputeFrom(scope, range.from).toISOString(),
           to: range.to.toISOString(),
           reason: 'webhook',
         });

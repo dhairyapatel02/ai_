@@ -30,7 +30,7 @@ import {
   ProviderUnavailableError,
 } from '../providers/provider.errors';
 import { IntegrationTokensService } from './integration-tokens.service';
-import { type RepoRef, SyncWriter, type WriteScope } from './sync-writer';
+import { recomputeFrom, type RepoRef, SyncWriter, type WriteScope } from './sync-writer';
 import {
   CURSOR_OVERLAP_MS,
   ERROR_AFTER_CONSECUTIVE_FAILURES,
@@ -402,7 +402,7 @@ export class SyncEngine {
       await save({ stage: SyncStage.ROLLUPS });
       await this.metrics.enqueueRecompute({
         userId,
-        from: windowFrom.toISOString(),
+        from: recomputeFrom(scope, windowFrom).toISOString(),
         to: windowTo.toISOString(),
         reason: 'sync',
       });
