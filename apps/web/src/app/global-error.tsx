@@ -1,5 +1,6 @@
 'use client';
 
+import { useReportError } from '@/lib/error-reporting';
 /**
  * Last-resort boundary for errors in the root layout (SCREENS S25 500). It replaces the root
  * layout, so it brings its own document, theme detection and minimal styles (no app CSS).
@@ -11,6 +12,7 @@ export default function GlobalError({
   error: Error & { digest?: string };
   retry: () => void;
 }) {
+  useReportError(error);
   return (
     <html lang="en">
       <head>

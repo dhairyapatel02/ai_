@@ -2,6 +2,7 @@ import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
 import { DelayedError, Job } from 'bullmq';
 
+import { runJobInTrace } from '../observability/queue-trace';
 import { SyncEngine } from './sync-engine.service';
 import { SyncScheduler } from './sync-scheduler.service';
 import { SyncTargetedService } from './sync-targeted.service';
@@ -26,7 +27,14 @@ export class SyncProcessor extends WorkerHost {
     super();
   }
 
-  async process(
+  process(
+    job: Job<SyncJobData | TargetedJobData | Record<string, never>>,
+    token?: string,
+  ): Promise<unknown> {
+    return runJobInTrace(job, () => this.handle(job, token));
+  }
+
+  private async handle(
     job: Job<SyncJobData | TargetedJobData | Record<string, never>>,
     token?: string,
   ): Promise<unknown> {

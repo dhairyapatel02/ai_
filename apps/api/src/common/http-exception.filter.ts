@@ -7,6 +7,7 @@ import {
   Logger,
 } from '@nestjs/common';
 
+import { reportError } from '../observability/error-reporter';
 import { AppException } from './app-exception';
 import { requestIdOf } from './request-id';
 
@@ -109,6 +110,12 @@ export function sendError(req: Request, res: Response, exception: unknown, logge
       { err: exception, requestId, path: req.path },
       exception instanceof Error ? exception.message : 'Unhandled error',
     );
+    // Error tracker (OPS-13): unexpected server errors only, never 4xx.
+    const route = (req.route as { path?: unknown } | undefined)?.path;
+    reportError(exception, {
+      userId: (req as Request & { user?: { id?: string } }).user?.id,
+      tags: { requestId, ...(typeof route === 'string' ? { route } : {}) },
+    });
   }
   const details = error.details as { retryAfterSeconds?: number } | undefined;
   if (error.status === 429 && typeof details?.retryAfterSeconds === 'number') {

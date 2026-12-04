@@ -8,6 +8,7 @@ import { publicEnv } from '@/env';
 import { getApiToken } from '@/lib/auth-client';
 
 import { ApiError, isErrorCode } from './errors';
+import { newTraceparent } from './trace';
 
 /** One server-sent event (WHATWG `text/event-stream`). Comments (`: heartbeat`) are dropped. */
 export interface SseMessage {
@@ -74,9 +75,10 @@ export async function readEventStream(options: ReadStreamOptions): Promise<void>
   const doFetch = options.fetchImpl ?? ((input, init) => fetch(input, init));
   const url = `${options.baseUrl ?? publicEnv.NEXT_PUBLIC_API_URL}${options.path}`;
 
+  const traceparent = newTraceparent();
   const connect = async (forceRefresh: boolean) => {
     const token = await getToken({ forceRefresh });
-    const headers: Record<string, string> = { Accept: 'text/event-stream' };
+    const headers: Record<string, string> = { Accept: 'text/event-stream', traceparent };
     if (token) headers.Authorization = `Bearer ${token}`;
     if (options.lastEventId) headers['Last-Event-ID'] = options.lastEventId;
     return doFetch(url, {

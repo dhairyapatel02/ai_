@@ -2,6 +2,7 @@ import { ConfigService } from '@nestjs/config';
 import { LoggerModule } from 'nestjs-pino';
 
 import { genRequestId } from '../common/request-id';
+import { currentTraceId, traceIdOfRequest } from '../observability/trace-context';
 
 import type { AuthenticatedRequest } from '../auth/auth.decorators';
 import type { Env } from '../config/env';
@@ -95,7 +96,13 @@ export function loggerModule(options: LoggingOptions = {}) {
         redact: { paths: REDACT_PATHS, censor: '[REDACTED]' },
         customProps: (req: IncomingMessage) => {
           const user = (req as AuthenticatedRequest).user;
-          return user ? { userId: user.id } : {};
+          const traceId = traceIdOfRequest(req);
+          return { ...(user ? { userId: user.id } : {}), ...(traceId ? { traceId } : {}) };
+        },
+        // Every other log line inside a request or job carries its trace id (OPS-13).
+        mixin: () => {
+          const traceId = currentTraceId();
+          return traceId ? { traceId } : {};
         },
         serializers: {
           req: (req: {

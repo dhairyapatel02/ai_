@@ -213,8 +213,10 @@ export const envSchema = z
     // Environment + release tags on every event (default: NODE_ENV / package version).
     SENTRY_ENVIRONMENT: optionalString,
     SENTRY_RELEASE: optionalString,
-    // Bearer token for `GET /api/metrics` (Prometheus text format). Unset = endpoint disabled (404).
-    METRICS_TOKEN: optionalString,
+    // Bearer token (>= 24 chars) for `GET /api/ops/metrics` (Prometheus text). Unset = disabled (404).
+    METRICS_TOKEN: optionalString.refine((v) => v === undefined || v.length >= 24, {
+      message: 'METRICS_TOKEN must be at least 24 characters',
+    }),
     // Better Auth user ids (comma-separated) allowed to open Bull Board at /api/admin/queues.
     ADMIN_USER_IDS: z
       .string()

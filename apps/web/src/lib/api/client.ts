@@ -2,6 +2,7 @@ import { ErrorEnvelope, PageMeta } from '@devimpact/shared';
 import { z } from 'zod';
 
 import { ApiError, isErrorCode, type ApiErrorCode } from './errors';
+import { newTraceparent } from './trace';
 
 export type QueryValue = string | number | boolean | null | undefined | readonly string[];
 export type QueryParams = Record<string, QueryValue>;
@@ -120,9 +121,14 @@ export function createApiClient(config: ApiClientConfig) {
 
   async function send(method: Method, path: string, options: RequestOptions<unknown>) {
     const url = `${config.baseUrl}${path}${toQueryString(options.query)}`;
+    const traceparent = newTraceparent(); // one trace per call, kept across the 401 retry
     const attempt = async (forceRefresh: boolean) => {
       const token = await config.getToken({ forceRefresh });
-      const headers: Record<string, string> = { Accept: 'application/json', ...options.headers };
+      const headers: Record<string, string> = {
+        Accept: 'application/json',
+        traceparent,
+        ...options.headers,
+      };
       if (token) headers.Authorization = `Bearer ${token}`;
       if (options.body !== undefined) headers['Content-Type'] = 'application/json';
       return doFetch(url, {
@@ -210,11 +216,12 @@ export function createApiClient(config: ApiClientConfig) {
      */
     async download(path: string, options: Pick<RequestOptions<never>, 'query' | 'signal'> = {}) {
       const url = `${config.baseUrl}${path}${toQueryString(options.query)}`;
+      const traceparent = newTraceparent();
       const attempt = async (forceRefresh: boolean) => {
         const token = await config.getToken({ forceRefresh });
         return doFetch(url, {
           method: 'GET',
-          headers: token ? { Authorization: `Bearer ${token}` } : {},
+          headers: token ? { Authorization: `Bearer ${token}`, traceparent } : { traceparent },
           signal: options.signal,
           credentials: 'omit',
           cache: 'no-store',

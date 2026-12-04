@@ -2,6 +2,7 @@ import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
 import { Job } from 'bullmq';
 
+import { runJobInTrace } from '../observability/queue-trace';
 import { DigestScheduler } from './digest-scheduler.service';
 import { DigestService } from './digest.service';
 import {
@@ -25,7 +26,11 @@ export class EmailProcessor extends WorkerHost {
     super();
   }
 
-  async process(job: Job<DigestJobData | NotificationJobData>): Promise<unknown> {
+  process(job: Job<DigestJobData | NotificationJobData>): Promise<unknown> {
+    return runJobInTrace(job, () => this.handle(job));
+  }
+
+  private async handle(job: Job<DigestJobData | NotificationJobData>): Promise<unknown> {
     switch (job.name) {
       case EMAIL_JOBS.digest:
         return this.digests.deliver(job.data as DigestJobData);

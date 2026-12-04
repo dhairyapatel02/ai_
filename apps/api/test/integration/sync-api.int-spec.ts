@@ -68,8 +68,9 @@ describe('Sync API, status and scheduler (integration)', () => {
     const queue = t.app.get<Queue>(getQueueToken(SYNC_QUEUE));
     const job = await queue.getJob(syncJobId(integration.id));
     expect(job?.name).toBe('sync.backfill');
-    // Jobs carry ids only — never tokens (ADR-0005).
+    // Jobs carry ids only — never tokens (ADR-0005) — plus the request's trace id (OPS-13).
     expect(job?.data).toEqual({
+      _traceId: expect.stringMatching(/^[0-9a-f]{32}$/),
       syncRunId: first.body.data.syncRun.id,
       integrationId: integration.id,
       userId: user.id,
