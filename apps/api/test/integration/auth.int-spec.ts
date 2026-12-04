@@ -72,6 +72,8 @@ describe('Authentication on every route (integration, generated from the router)
       '/api/health',
       '/api/health/live',
       '/api/notifications/unsubscribe',
+      // Prometheus scrape endpoint: 404 unless METRICS_TOKEN is set, then Bearer-token gated (P14).
+      '/api/ops/metrics',
       '/api/webhooks/github',
       '/api/webhooks/gitlab',
       '/api/webhooks/jira',

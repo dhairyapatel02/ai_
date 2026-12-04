@@ -3,9 +3,11 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import helmet from 'helmet';
 import { Logger } from 'nestjs-pino';
 
+import { mountQueueBoard } from './admin/queue-board';
 import { EnvelopeInterceptor } from './common/envelope.interceptor';
 import { HttpExceptionFilter, sendError } from './common/http-exception.filter';
 import { REQUEST_ID_HEADER } from './common/request-id';
+import { TRACE_ID_HEADER, traceMiddleware } from './observability/trace-context';
 import { mountOpenApiDocs } from './openapi/openapi';
 
 import type { Env } from './config/env';
@@ -29,12 +31,15 @@ export const WEBHOOK_PATHS = [
  */
 export function configureApp(
   app: INestApplication,
-  env: Pick<Env, 'WEB_ORIGINS' | 'NODE_ENV'> & Partial<Pick<Env, 'TRUST_PROXY_HOPS'>>,
+  env: Pick<Env, 'WEB_ORIGINS' | 'NODE_ENV'> &
+    Partial<Pick<Env, 'TRUST_PROXY_HOPS' | 'ADMIN_USER_IDS'>>,
 ): void {
   const server = app.getHttpAdapter().getInstance() as express.Express;
   server.disable('x-powered-by');
   // `req.ip` (rate limits, webhook signature cap) is the client only when the hop count is right.
   server.set('trust proxy', env.TRUST_PROXY_HOPS ?? 0);
+  // Trace context first, so every later middleware, log line and queued job sees it (OPS-13).
+  app.use(traceMiddleware);
 
   app.useLogger(app.get(Logger));
 
@@ -47,9 +52,16 @@ export function configureApp(
     origin: env.WEB_ORIGINS,
     credentials: false,
     methods: ['GET', 'POST', 'PATCH', 'DELETE'],
-    allowedHeaders: ['Authorization', 'Content-Type', REQUEST_ID_HEADER, 'Last-Event-ID'],
+    allowedHeaders: [
+      'Authorization',
+      'Content-Type',
+      REQUEST_ID_HEADER,
+      'Last-Event-ID',
+      'traceparent',
+    ],
     exposedHeaders: [
       REQUEST_ID_HEADER,
+      TRACE_ID_HEADER,
       'RateLimit-Limit',
       'RateLimit-Remaining',
       'RateLimit-Reset',
@@ -72,6 +84,9 @@ export function configureApp(
       next();
     });
   });
+
+  // Queue dashboard for ADMIN_USER_IDS (own auth + JSON parsing; not mounted when the list is empty).
+  mountQueueBoard(app, { ADMIN_USER_IDS: env.ADMIN_USER_IDS ?? [], NODE_ENV: env.NODE_ENV });
 
   // JSON body parser with the 256 KB limit; parse/size errors use the error envelope.
   const json = express.json({ limit: JSON_BODY_LIMIT, strict: true });
