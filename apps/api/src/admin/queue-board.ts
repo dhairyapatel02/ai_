@@ -73,7 +73,11 @@ export function mountQueueBoard(
   );
   const serverAdapter = new ExpressAdapter();
   serverAdapter.setBasePath(QUEUE_BOARD_PATH);
-  createBullBoard({ queues, serverAdapter, options: { uiConfig: { boardTitle: 'DevImpact queues' } } });
+  createBullBoard({
+    queues,
+    serverAdapter,
+    options: { uiConfig: { boardTitle: 'DevImpact queues' } },
+  });
   const secure = env.NODE_ENV === 'production';
 
   const gate = async (req: Request, res: Response, next: NextFunction) => {
@@ -120,6 +124,9 @@ export function mountQueueBoard(
   app.use(QUEUE_BOARD_PATH, (req: Request, res: Response, next: NextFunction) => {
     void gate(req, res, next);
   });
-  app.use(QUEUE_BOARD_PATH, serverAdapter.getRouter() as (req: Request, res: Response, next: NextFunction) => void);
+  app.use(
+    QUEUE_BOARD_PATH,
+    serverAdapter.getRouter() as (req: Request, res: Response, next: NextFunction) => void,
+  );
   return true;
 }

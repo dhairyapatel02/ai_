@@ -217,7 +217,7 @@ export class ActivityService {
     }
     const base = this.achievementWhere(userId, timezone, range, q);
     const rows = await this.prisma.achievement.findMany({
-      where: { ...base, AND: [...(base.AND as Prisma.AchievementWhereInput[]), ...keyset] },
+      where: { ...base, userId, AND: [...(base.AND as Prisma.AchievementWhereInput[]), ...keyset] },
       select: { id: true, title: true, category: true, impact: true, occurredOn: true },
       orderBy: [{ occurredOn: 'desc' }, { id: 'desc' }],
       take,
@@ -335,7 +335,7 @@ export class ActivityService {
       await Promise.all([
         wants.commit
           ? this.prisma.commit.findMany({
-              where: where.commit(key),
+              where: { ...where.commit(key), userId },
               include: { repository: REPO_SELECT },
               orderBy: order('authoredAt'),
               take,
@@ -343,7 +343,7 @@ export class ActivityService {
           : [],
         wants.pr_opened
           ? this.prisma.pullRequest.findMany({
-              where: where.pr_opened(key),
+              where: { ...where.pr_opened(key), userId },
               select: prSelect,
               orderBy: order('createdAtRemote'),
               take,
@@ -351,7 +351,7 @@ export class ActivityService {
           : [],
         wants.pr_merged
           ? this.prisma.pullRequest.findMany({
-              where: where.pr_merged(key),
+              where: { ...where.pr_merged(key), userId },
               select: prSelect,
               orderBy: order('mergedAt'),
               take,
@@ -359,7 +359,7 @@ export class ActivityService {
           : [],
         wants.pr_closed
           ? this.prisma.pullRequest.findMany({
-              where: where.pr_closed(key),
+              where: { ...where.pr_closed(key), userId },
               select: prSelect,
               orderBy: order('closedAt'),
               take,
@@ -367,7 +367,7 @@ export class ActivityService {
           : [],
         wants.review
           ? this.prisma.pullRequestReview.findMany({
-              where: where.review(key),
+              where: { ...where.review(key), userId },
               include: {
                 pullRequest: {
                   select: {
@@ -387,7 +387,7 @@ export class ActivityService {
         wants.achievement ? this.achievementFeed(userId, timezone, range, key, query.q, take) : [],
         wants.issue
           ? this.prisma.issue.findMany({
-              where: where.issue(key),
+              where: { ...where.issue(key), userId },
               include: { integration: { select: { provider: true } } },
               orderBy: order('completedAt'),
               take,
@@ -396,7 +396,7 @@ export class ActivityService {
         // GAP-14: the first page carries the exact total ("40 of 112"); later pages omit it.
         key
           ? undefined
-          : this.feedTotal(where, wants, () =>
+          : this.feedTotal(userId, where, wants, () =>
               this.achievementCount(userId, timezone, range, query.q),
             ),
       ]);
@@ -506,6 +506,7 @@ export class ActivityService {
 
   /** Exact item count of a feed query without its cursor (first page only, GAP-14). */
   private async feedTotal(
+    userId: string,
     where: {
       commit: () => Prisma.CommitWhereInput;
       pr_opened: () => Prisma.PullRequestWhereInput;
@@ -521,12 +522,20 @@ export class ActivityService {
     achievements: () => Promise<number>,
   ): Promise<number> {
     const counts = await Promise.all([
-      wants.commit ? this.prisma.commit.count({ where: where.commit() }) : 0,
-      wants.pr_opened ? this.prisma.pullRequest.count({ where: where.pr_opened() }) : 0,
-      wants.pr_merged ? this.prisma.pullRequest.count({ where: where.pr_merged() }) : 0,
-      wants.pr_closed ? this.prisma.pullRequest.count({ where: where.pr_closed() }) : 0,
-      wants.review ? this.prisma.pullRequestReview.count({ where: where.review() }) : 0,
-      wants.issue ? this.prisma.issue.count({ where: where.issue() }) : 0,
+      wants.commit ? this.prisma.commit.count({ where: { ...where.commit(), userId } }) : 0,
+      wants.pr_opened
+        ? this.prisma.pullRequest.count({ where: { ...where.pr_opened(), userId } })
+        : 0,
+      wants.pr_merged
+        ? this.prisma.pullRequest.count({ where: { ...where.pr_merged(), userId } })
+        : 0,
+      wants.pr_closed
+        ? this.prisma.pullRequest.count({ where: { ...where.pr_closed(), userId } })
+        : 0,
+      wants.review
+        ? this.prisma.pullRequestReview.count({ where: { ...where.review(), userId } })
+        : 0,
+      wants.issue ? this.prisma.issue.count({ where: { ...where.issue(), userId } }) : 0,
       wants.achievement ? achievements() : 0,
     ]);
     return counts.reduce((a, b) => a + b, 0);

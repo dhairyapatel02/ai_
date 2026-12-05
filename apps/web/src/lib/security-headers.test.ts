@@ -1,6 +1,7 @@
+import { createRequire } from 'node:module';
+
 import { describe, expect, it } from 'vitest';
 
-import nextConfig from '../../next.config.js';
 import { buildContentSecurityPolicy, createNonce, staticSecurityHeaders } from './security-headers';
 
 describe('Content-Security-Policy (SEC-08)', () => {
@@ -50,7 +51,11 @@ describe('Content-Security-Policy (SEC-08)', () => {
 
 describe('static security headers', () => {
   it('next.config.js serves the same headers as staticSecurityHeaders()', async () => {
-    const config = (nextConfig as (phase: string) => { headers: () => Promise<unknown> })('test');
+    // Loaded with require so the TS project (and type-aware lint) does not include the JS config.
+    const nextConfig = createRequire(import.meta.url)('../../next.config.js') as (
+      phase: string,
+    ) => { headers: () => Promise<unknown> };
+    const config = nextConfig('test');
     const [rule] = (await config.headers()) as { source: string; headers: unknown[] }[];
     expect(rule?.source).toBe('/:path*');
     expect(rule?.headers).toEqual(staticSecurityHeaders({ production: false, https: false }));

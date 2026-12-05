@@ -84,7 +84,8 @@ export class OpsMetricsController {
   private async collect(): Promise<void> {
     for (const queue of this.queues) {
       const counts = await queue.getJobCounts(...STATES);
-      for (const state of STATES) this.queueJobs.set({ queue: queue.name, state }, counts[state] ?? 0);
+      for (const state of STATES)
+        this.queueJobs.set({ queue: queue.name, state }, counts[state] ?? 0);
     }
     // user-scope: aggregate counts across all users, no identifiers leave this method.
     const since = new Date(Date.now() - 86_400_000);

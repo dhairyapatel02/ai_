@@ -47,7 +47,9 @@ describe('trace context (OPS-13)', () => {
 });
 
 describe('error reporter (OPS-13)', () => {
-  afterEach(() => setErrorReporterForTests(null));
+  afterEach(() => {
+    setErrorReporterForTests(null);
+  });
 
   it('scrubs tokens, JWTs, emails and sensitive query values from text', () => {
     const text = scrubText(
@@ -118,9 +120,9 @@ describe('error reporter (OPS-13)', () => {
         captured.push(entry);
       },
     });
-    runWithTrace('b'.repeat(32), () =>
-      reportError(new Error('x'), { userId: 'u1', tags: { route: '/r' } }),
-    );
+    runWithTrace('b'.repeat(32), () => {
+      reportError(new Error('x'), { userId: 'u1', tags: { route: '/r' } });
+    });
     expect(captured[0]).toMatchObject({
       tags: { traceId: 'b'.repeat(32), route: '/r' },
       user: { id: 'u1' },

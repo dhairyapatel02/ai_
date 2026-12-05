@@ -44,7 +44,10 @@ const SECRET_PATTERNS: [RegExp, string][] = [
 
 /** Redacts token- and email-shaped substrings. Exported for tests. */
 export function scrubText(value: string): string {
-  return SECRET_PATTERNS.reduce((text, [pattern, replacement]) => text.replace(pattern, replacement), value);
+  return SECRET_PATTERNS.reduce(
+    (text, [pattern, replacement]) => text.replace(pattern, replacement),
+    value,
+  );
 }
 
 const SENSITIVE_KEY =
@@ -56,9 +59,7 @@ function scrubDeep(value: unknown, depth = 0): unknown {
   if (Array.isArray(value)) return value.map((v) => scrubDeep(v, depth + 1));
   const out: Record<string, unknown> = {};
   for (const [key, v] of Object.entries(value)) {
-    out[key] = SENSITIVE_KEY.test(key)
-      ? '[REDACTED]'
-      : scrubDeep(v, depth + 1);
+    out[key] = SENSITIVE_KEY.test(key) ? '[REDACTED]' : scrubDeep(v, depth + 1);
   }
   return out;
 }
@@ -94,12 +95,12 @@ export function initErrorReporting(
     release: env.SENTRY_RELEASE,
     // No user info, cookies, headers, bodies or query strings collected by the SDK.
     dataCollection: {
-        userInfo: false,
-        cookies: false,
-        httpHeaders: false,
-        httpBodies: [],
-        urlQueryParams: false,
-      },
+      userInfo: false,
+      cookies: false,
+      httpHeaders: false,
+      httpBodies: [],
+      urlQueryParams: false,
+    },
     // No auto-instrumentation (no request bodies, no OpenTelemetry spans): errors only.
     defaultIntegrations: false,
     integrations: [
