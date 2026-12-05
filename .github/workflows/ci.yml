@@ -51,6 +51,19 @@ jobs:
           npm audit --omit=dev --omit=optional --workspace=apps/api --audit-level=high
           npm audit --omit=dev --omit=optional --workspace=apps/web --audit-level=high
 
+  secrets:
+    name: Secret scan (gitleaks, full history)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: gitleaks v8.30.1 (pinned, D-031); reviewed false positives in .gitleaksignore
+        run: >-
+          docker run --rm -v "$PWD:/repo" -w /repo zricethezav/gitleaks:v8.30.1
+          git /repo --log-opts=--all --redact --no-banner --exit-code 1
+
   integration:
     name: API integration tests
     runs-on: ubuntu-latest

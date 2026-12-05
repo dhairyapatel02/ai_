@@ -1,0 +1,7 @@
+# gitleaks v8.30.1 full-history scan (P14, docs/v2/qa/SECURITY_REPORT.md): reviewed false positives.
+# A URL in a test, not a key.
+7039f5b67858a66d9f29024c13f6bfe115b86599:apps/web/src/app/api/unsubscribe/one-click/route.test.ts:generic-api-key:42
+# Fixture unsubscribe link signed with the public .env.example secret (refused in production).
+65eac57aa83a665ee08518f09a8c613d54bfc858:apps/web/test/fixtures-p12/digest-preview.json:generic-api-key:5
+# Integration-test-only secret.
+6be037cb04689d835bd1633361e7ee7153aac979:apps/api/test/utils/test-env.ts:generic-api-key:8

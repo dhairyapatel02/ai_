@@ -115,6 +115,15 @@ export function IntegrationsView({
   const github = integrations.data?.find(
     (i) => i.provider === 'github' && i.status !== 'disconnected',
   );
+  // "More sources" sits below the GitHub repository list and sync history, whose heights are only
+  // known once they load: render it after them, so it is appended instead of pushed down (CLS
+  // 0.18 on a heavy account, P14). Same query keys as the sections, so no extra requests.
+  const repos = useRepos(
+    { integrationId: github?.id, limit: 100, sort: 'fullName' },
+    { enabled: github !== undefined },
+  );
+  const runs = useSyncRuns(github?.id);
+  const githubSettled = github === undefined || (!repos.isPending && !runs.isPending);
   const errors =
     provider && provider in PROVIDER_LABELS && provider !== 'github'
       ? connectErrorsFor(PROVIDER_LABELS[provider as OAuthProviderWire])
@@ -152,7 +161,7 @@ export function IntegrationsView({
       ) : (
         <ConnectCard />
       )}
-      {integrations.data ? <MoreSources integrations={integrations.data} /> : null}
+      {integrations.data && githubSettled ? <MoreSources integrations={integrations.data} /> : null}
     </div>
   );
 }
