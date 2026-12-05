@@ -36,7 +36,7 @@ export const TimeZone = z
   .string()
   .min(1)
   .max(64)
-  .refine(isValidTimeZone, { message: 'Must be an IANA time zone, e.g. Europe/Berlin' });
+  .refine(isValidTimeZone, { error: 'Must be an IANA time zone, e.g. Europe/Berlin' });
 
 export const SettingsDto = z.object({
   timezone: z.string(),

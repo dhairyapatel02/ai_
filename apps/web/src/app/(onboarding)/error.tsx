@@ -4,6 +4,7 @@ import Link from 'next/link';
 
 import { ErrorState } from '@/components/states';
 import { Button } from '@/components/ui/button';
+import { useReportError } from '@/lib/error-reporting';
 
 export default function OnboardingError({
   error,
@@ -12,6 +13,7 @@ export default function OnboardingError({
   error: Error & { digest?: string };
   retry: () => void;
 }) {
+  useReportError(error);
   return (
     <ErrorState
       error={error}

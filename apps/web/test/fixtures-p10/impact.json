@@ -162,7 +162,7 @@
         ]
       }
     ],
-    "explanation": "Your impact score: 77 (Strong) — a summary of signals from your GitHub activity in November 2026, not a judgement of your performance.\n\nIt combines four dimensions: Delivery 72 (PRs merged, cycle time, steady weeks), Quality 80 (small PRs, reverts, merge rate), Collaboration 72 (PRs reviewed, review turnaround, review balance) and Ownership 88 (repositories where you both ship and review, breadth). Weights: 30 / 25 / 30 / 15.\n\nEach metric is compared with fixed reference ranges based on public engineering research — never with other people. Results from small samples are pulled toward the middle, and volume beyond a healthy level earns no extra points. Lines of code are not used.\n\nVersion impact@2.0.0 (metrics@2.0.0). Only repositories you included are counted.",
+    "explanation": "Your impact score: 77 (Strong) — a summary of signals from your connected sources in November 2026, not a judgement of your performance.\n\nIt combines four dimensions: Delivery 72 (PRs merged, cycle time, steady weeks), Quality 80 (small PRs, reverts, merge rate), Collaboration 72 (PRs reviewed, review turnaround, review balance) and Ownership 88 (repositories where you both ship and review, breadth). Weights: 30 / 25 / 30 / 15.\n\nEach metric is compared with fixed reference ranges based on public engineering research — never with other people. Results from small samples are pulled toward the middle, and volume beyond a healthy level earns no extra points. Lines of code are not used.\n\nVersion impact@2.0.0 (metrics@2.0.0). Only repositories you included are counted.",
     "inputs": {
       "period": {
         "type": "month",

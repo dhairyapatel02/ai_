@@ -1,10 +1,16 @@
 import { InjectQueue } from '@nestjs/bullmq';
 import { Injectable, Logger, type OnApplicationBootstrap } from '@nestjs/common';
-import { IntegrationStatus, SyncTrigger } from '@prisma/client';
+import { SyncTrigger } from '@prisma/client';
 import { Queue } from 'bullmq';
 
 import { PrismaService } from '../prisma/prisma.service';
-import { FANOUT_SCHEDULER_ID, SYNC_JOBS, SYNC_QUEUE, type SyncJobData } from './sync.constants';
+import {
+  FANOUT_SCHEDULER_ID,
+  SYNCABLE_STATUSES,
+  SYNC_JOBS,
+  SYNC_QUEUE,
+  type SyncJobData,
+} from './sync.constants';
 import { SyncService } from './sync.service';
 
 /** Hourly cron for the fan-out job (BullMQ job scheduler, upserted idempotently on boot). */
@@ -49,7 +55,7 @@ export class SyncScheduler implements OnApplicationBootstrap {
     const due = await this.prisma.integration.findMany({
       where: {
         // Every provider (P13): GitHub, GitLab, Jira and Linear each once per 24 h at their slot.
-        status: IntegrationStatus.ACTIVE,
+        status: { in: SYNCABLE_STATUSES },
         scheduleSlotMinute: { gte: hourStart, lt: hourStart + 60 },
       },
       select: { id: true, userId: true, scheduleSlotMinute: true },

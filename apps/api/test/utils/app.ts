@@ -17,6 +17,8 @@ export interface TestApp {
 export interface TestAppOptions {
   /** Capture structured request logs (see logging.int-spec.ts). */
   logStream?: DestinationStream;
+  /** Extra `configureApp` settings (e.g. ADMIN_USER_IDS for the queue dashboard). */
+  setup?: { ADMIN_USER_IDS?: string[] };
 }
 
 /**
@@ -44,7 +46,7 @@ export async function createTestApp(
 
   const moduleRef = await builder.compile();
   const app = moduleRef.createNestApplication({ bodyParser: false, bufferLogs: true });
-  configureApp(app, { WEB_ORIGINS: ['http://localhost:3000'], NODE_ENV: 'test' });
+  configureApp(app, { WEB_ORIGINS: ['http://localhost:3000'], NODE_ENV: 'test', ...options.setup });
   await app.init();
 
   const prisma = app.get(PrismaService);

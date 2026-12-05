@@ -33,6 +33,28 @@ export class EmailSendError extends Error {
   }
 }
 
+/**
+ * Header-injection guard (P14): recipient, sender, subject and extra headers must be single-line
+ * values and the recipient a single plain address. Every transport calls it before sending, so a
+ * CR/LF smuggled into a stored email address or a subject can never add headers or recipients.
+ */
+export function assertHeaderSafe(message: EmailMessage & { from: string }): void {
+  // eslint-disable-next-line no-control-regex -- control characters are exactly what we reject
+  const unsafe = /[\r\n\u0000-\u001f\u007f]/;
+  const values = [
+    message.from,
+    message.to,
+    message.subject,
+    ...Object.entries(message.headers ?? {}).flat(),
+  ];
+  if (values.some((value) => unsafe.test(value))) {
+    throw new EmailSendError('Refusing to send: a header value contains control characters');
+  }
+  if (!/^[^\s@<>,;:"]+@[^\s@<>,;:"]+$/.test(message.to)) {
+    throw new EmailSendError('Refusing to send: the recipient is not a single plain address');
+  }
+}
+
 let counter = 0;
 const nextId = (prefix: string) =>
   `${prefix}-${Date.now().toString(36)}-${(counter++).toString(36)}`;
@@ -43,6 +65,7 @@ export class ConsoleEmailTransport implements EmailTransport {
   private readonly logger = new Logger('Email');
 
   send(message: EmailMessage & { from: string }): Promise<SentEmail> {
+    assertHeaderSafe(message);
     const id = nextId('console');
     this.logger.log(
       `\n─── email ${id} ───\nFrom: ${message.from}\nTo: ${message.to}\nSubject: ${message.subject}\n\n${message.text}\n─── end ───`,
@@ -58,6 +81,7 @@ export class MemoryEmailTransport implements EmailTransport {
   failNext = 0;
 
   send(message: EmailMessage & { from: string }): Promise<SentEmail> {
+    assertHeaderSafe(message);
     if (this.failNext > 0) {
       this.failNext--;
       return Promise.reject(new EmailSendError('memory transport: simulated failure'));
@@ -88,6 +112,7 @@ export class SmtpEmailTransport implements EmailTransport {
   constructor(private readonly url: string) {}
 
   async send(message: EmailMessage & { from: string }): Promise<SentEmail> {
+    assertHeaderSafe(message);
     this.transporter ??= (
       nativeRequire(__filename)('nodemailer') as NodemailerModule
     ).createTransport(this.url);
@@ -118,6 +143,7 @@ export class ResendEmailTransport implements EmailTransport {
   ) {}
 
   async send(message: EmailMessage & { from: string }): Promise<SentEmail> {
+    assertHeaderSafe(message);
     let res: Response;
     try {
       res = await fetch(`${this.baseUrl.replace(/\/+$/, '')}/emails`, {

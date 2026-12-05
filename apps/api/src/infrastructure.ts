@@ -5,6 +5,7 @@ import { validateEnv, type Env } from './config/env';
 import { redisOptionsFromUrl } from './config/redis';
 import { CryptoModule } from './crypto/crypto.module';
 import { loggerModule, type LoggingOptions } from './logging/logger';
+import { ShutdownModule } from './observability/shutdown';
 import { PrismaModule } from './prisma/prisma.module';
 import { RedisModule } from './redis/redis.module';
 import { QueuesModule } from './sync/queues.module';
@@ -34,5 +35,6 @@ export function infrastructureImports(logging: LoggingOptions = {}) {
     RedisModule,
     PrismaModule,
     CryptoModule,
+    ShutdownModule,
   ];
 }

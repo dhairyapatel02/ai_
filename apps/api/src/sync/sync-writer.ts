@@ -16,6 +16,23 @@ type Tx = Prisma.TransactionClient;
 export interface WriteScope {
   userId: string;
   integrationId: string;
+  /**
+   * Earliest merge time of a PR whose revert state changed in this run (DATA-12). A revert can land
+   * long after the merge, outside the synced activity window; the caller widens its
+   * `metrics.recompute` range to cover that period. Set by the writer, read by the sync services.
+   */
+  staleFrom?: Date;
+}
+
+/** Records that metrics from `at` on are stale (DATA-12). */
+function markStale(scope: WriteScope, at: Date | null | undefined): void {
+  if (!at) return;
+  if (!scope.staleFrom || at < scope.staleFrom) scope.staleFrom = at;
+}
+
+/** The recompute range of a run: its window, widened to include late-revert periods (DATA-12). */
+export function recomputeFrom(scope: WriteScope, windowFrom: Date): Date {
+  return scope.staleFrom && scope.staleFrom < windowFrom ? scope.staleFrom : windowFrom;
 }
 
 export interface RepoRef {
@@ -245,6 +262,7 @@ export class SyncWriter {
       const data = this.prData(pr, authored);
       const current = byKey.get(k);
       if (!current) {
+        if (data.revertedAt) markStale(scope, data.mergedAt);
         toCreate.push({
           userId: scope.userId,
           integrationId: scope.integrationId,
@@ -255,6 +273,9 @@ export class SyncWriter {
         continue;
       }
       ids.set(pr.externalId, current.id);
+      if ((current.revertedAt?.getTime() ?? null) !== (data.revertedAt?.getTime() ?? null)) {
+        markStale(scope, current.mergedAt ?? data.mergedAt);
+      }
       if (differs(current as unknown as Record<string, unknown>, data)) {
         await tx.pullRequest.updateMany({
           where: { id: current.id, userId: scope.userId },

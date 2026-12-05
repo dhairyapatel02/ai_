@@ -366,7 +366,7 @@ export function renderExplanation(impact: ImpactComputation, periodLabel: string
     return [
       `Your impact score for ${periodLabel}: not enough data.`,
       INSUFFICIENT_COPY,
-      'The score combines Delivery, Quality, Collaboration and Ownership signals from your GitHub activity (weights 30 / 25 / 30 / 15) and is never compared with other people.',
+      'The score combines Delivery, Quality, Collaboration and Ownership signals from your connected sources (weights 30 / 25 / 30 / 15) and is never compared with other people.',
       footer,
     ].join('\n\n');
   }
@@ -380,7 +380,7 @@ export function renderExplanation(impact: ImpactComputation, periodLabel: string
       `${DIMENSION_LABELS[k]} wasn't scored this period because there wasn't enough data; the other dimensions were re-weighted.`,
   );
   return [
-    `Your impact score: ${overall} (${impactBand(overall)}) — a summary of signals from your GitHub activity in ${periodLabel}, not a judgement of your performance.`,
+    `Your impact score: ${overall} (${impactBand(overall)}) — a summary of signals from your connected sources in ${periodLabel}, not a judgement of your performance.`,
     `It combines four dimensions: Delivery ${dim('delivery')} (PRs merged, cycle time, steady weeks), Quality ${dim('quality')} (small PRs, reverts, merge rate), Collaboration ${dim('collaboration')} (PRs reviewed, review turnaround, review balance) and Ownership ${dim('ownership')} (repositories where you both ship and review, breadth). Weights: 30 / 25 / 30 / 15.`,
     'Each metric is compared with fixed reference ranges based on public engineering research — never with other people. Results from small samples are pulled toward the middle, and volume beyond a healthy level earns no extra points. Lines of code are not used.',
     ...unavailable,

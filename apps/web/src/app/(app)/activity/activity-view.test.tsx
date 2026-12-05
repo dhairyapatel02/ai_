@@ -96,6 +96,14 @@ describe('ActivityView (S7)', () => {
     expect(screen.getByRole('heading', { name: 'Wed, Nov 18' })).toBeInTheDocument();
   });
 
+  it('GAP-14: shows the exact total from the first page when the API sends it', async () => {
+    routes({ 'GET /activity/feed': { ...fx.feed, meta: { ...fx.feed.meta, total: 112 } } });
+    renderWithQuery(<ActivityView />);
+    expect(await screen.findAllByTestId('feed-item')).toHaveLength(40);
+    expect(screen.getByText(/112 items/)).toBeInTheDocument();
+    expect(screen.getByText('40 of 112 shown')).toBeInTheDocument();
+  });
+
   it('URL filters: type chips set ?type= and send API types; ?q and ?repo are forwarded', async () => {
     const repo = fx.repos.data.find((r) => r.included)!;
     setUrl(`/activity?type=prs&q=refund&repo=${repo.id}`);
@@ -245,6 +253,30 @@ describe('ActivityView (S7)', () => {
         'PR cycle time (median)',
       );
     });
+  });
+
+  it('GAP-15: review evidence with a PR id opens the drawer instead of the provider', async () => {
+    setUrl('/activity?metric=prs_reviewed');
+    routes({
+      'GET /metrics/evidence': {
+        data: [
+          {
+            ref: 'REV-acme/web-app#139',
+            kind: 'review',
+            id: 'cmwm1mj5a00rv387dreview001',
+            title: 'Payments: idempotent intent creation',
+            repo: 'acme/web-app',
+            url: 'https://github.com/acme/web-app/pull/139',
+            occurredAt: '2026-11-12T10:00:00.000Z',
+            pullRequestId: 'cmwm1mj5a00ed387dlpnt9dzr',
+          },
+        ],
+        meta: { nextCursor: null, hasMore: false, total: 1, truncated: false },
+      },
+    });
+    renderWithQuery(<ActivityView />);
+    const row = await screen.findByRole('button', { name: /Payments: idempotent intent creation/ });
+    expect(row).toBeInTheDocument();
   });
 
   it('helpers: type filter mapping and day grouping', () => {

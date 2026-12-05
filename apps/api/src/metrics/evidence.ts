@@ -61,7 +61,9 @@ export async function evidenceRefs(
       select: {
         id: true,
         submittedAt: true,
-        pullRequest: { select: { number: true, title: true, url: true, repository: repo } },
+        pullRequest: {
+          select: { id: true, number: true, title: true, url: true, repository: repo },
+        },
       },
     }),
     prisma.commit.findMany({
@@ -107,6 +109,7 @@ export async function evidenceRefs(
       repo: r.pullRequest.repository.fullName,
       url: safeUrl(r.pullRequest.url),
       occurredAt: r.submittedAt.toISOString(),
+      pullRequestId: r.pullRequest.id,
     });
   }
   for (const c of commits) {

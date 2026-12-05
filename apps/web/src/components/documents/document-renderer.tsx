@@ -263,7 +263,7 @@ function MetricsTable({
       {engine ? (
         <p className="flex items-center gap-1.5 text-caption text-subtle-foreground">
           <Calculator className="size-3.5" aria-hidden="true" />
-          Calculated by DevImpact from your GitHub data — not written by AI.
+          Calculated by DevImpact from your connected sources — not written by AI.
         </p>
       ) : null}
     </div>

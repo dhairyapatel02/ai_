@@ -1,6 +1,7 @@
 import { METRICS_VERSION, localDateOf, localRangeToUtc, todayIn } from '@devimpact/shared';
 import { Injectable, Logger } from '@nestjs/common';
 
+import { MetricsDataVersion } from './data-version.service';
 import { MetricsRepository } from './metrics.repository';
 import { rollupDays } from './rollup';
 
@@ -20,7 +21,13 @@ export interface RecomputeResult {
 export class RollupService {
   private readonly logger = new Logger(RollupService.name);
 
-  constructor(private readonly repo: MetricsRepository) {}
+  constructor(
+    private readonly repo: MetricsRepository,
+    // Optional so offline scripts (seed, recompute) can construct the service without Redis. No
+    // @Optional(): MetricsCoreModule always provides it, and parameter decorators break `tsx`
+    // scripts run from the repo root (no experimentalDecorators there; E2E helpers do that).
+    private readonly dataVersion?: MetricsDataVersion,
+  ) {}
 
   async recompute(
     userId: string,
@@ -49,6 +56,8 @@ export class RollupService {
       rows,
       METRICS_VERSION,
     );
+    // Bump before invalidating: a score computed concurrently from older facts is dropped (PERF-06).
+    await this.dataVersion?.bump(userId);
     const scoresInvalidated = await this.repo.deleteOverlappingScores(userId, fromDate, toDate);
     this.logger.log(
       { userId, fromDate, toDate, snapshots, scoresInvalidated },

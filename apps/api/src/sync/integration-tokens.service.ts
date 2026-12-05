@@ -6,7 +6,7 @@ import { NotificationProducer } from '../email/notification-producer';
 import { PrismaService } from '../prisma/prisma.service';
 import { ProviderRegistry } from '../providers/provider-registry';
 import { ProviderAuthError } from '../providers/provider.errors';
-import { TOKEN_REFRESH_MARGIN_MS } from './sync.constants';
+import { SYNCABLE_STATUSES, TOKEN_REFRESH_MARGIN_MS, isSyncable } from './sync.constants';
 
 /** `<PROVIDER>_TOKEN_REVOKED` / `<PROVIDER>_REFRESH_FAILED` / `GITHUB_APP_AUTHORIZATION_REVOKED`. */
 export type ReauthReason =
@@ -41,7 +41,7 @@ export class IntegrationTokensService {
         refreshTokenEnc: true,
       },
     });
-    if (!row?.accessTokenEnc || row.status !== IntegrationStatus.ACTIVE) {
+    if (!row?.accessTokenEnc || !isSyncable(row.status)) {
       throw new ProviderAuthError('NO_TOKEN');
     }
     const expiring =
@@ -80,7 +80,7 @@ export class IntegrationTokensService {
             status: true,
           },
         });
-        if (row?.status !== IntegrationStatus.ACTIVE) return null;
+        if (!isSyncable(row?.status)) return null;
         if (
           row.accessTokenEnc &&
           row.accessTokenEnc !== staleTokenEnc &&
@@ -172,7 +172,7 @@ export class IntegrationTokensService {
     reason: ReauthReason,
   ): Promise<void> {
     const { count } = await this.prisma.integration.updateMany({
-      where: { id: integrationId, userId, status: IntegrationStatus.ACTIVE },
+      where: { id: integrationId, userId, status: { in: SYNCABLE_STATUSES } },
       data: {
         status: IntegrationStatus.NEEDS_REAUTH,
         statusReason: reason,

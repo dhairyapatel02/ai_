@@ -48,6 +48,37 @@ describe('Activity API (integration)', () => {
     ).toEqual(['acme/api', 'acme/web']);
   });
 
+  it('GAP-14: the first feed page carries the exact total; later pages omit it', async () => {
+    const user = await f.user();
+    const gh = await f.integration(user.id);
+    for (let day = 1; day <= 5; day++) {
+      await f.commit(user.id, gh.id, { timestamp: new Date(`2026-10-0${day}T10:00:00Z`) });
+    }
+    await t.prisma.achievement.create({
+      data: {
+        userId: user.id,
+        title: 'Shipped billing',
+        category: 'DELIVERY',
+        occurredOn: new Date('2026-10-06T00:00:00Z'),
+      },
+    });
+    const feed = (query: Record<string, string | number>) =>
+      request(t.app.getHttpServer())
+        .get('/api/activity/feed')
+        .query({ from: '2026-10-01', to: '2026-10-31', limit: 2, ...query })
+        .set('authorization', bearer(user.id))
+        .expect(200);
+
+    const first = await feed({});
+    expect(first.body.data).toHaveLength(2);
+    expect(first.body.meta).toMatchObject({ hasMore: true, total: 6 });
+    const second = await feed({ cursor: first.body.meta.nextCursor });
+    expect(second.body.meta.total).toBeUndefined();
+    // Filters apply to the total too.
+    expect((await feed({ types: 'achievement' })).body.meta.total).toBe(1);
+    expect((await feed({ types: 'commit', q: 'nothing-matches-this' })).body.meta.total).toBe(0);
+  });
+
   it('GET /api/activity/summary is gone (removed in P10, API_CONTRACT_V2 §20)', async () => {
     const user = await f.user();
     await request(t.app.getHttpServer())

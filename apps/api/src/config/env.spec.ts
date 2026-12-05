@@ -74,6 +74,43 @@ describe('validateEnv', () => {
     expect(() => validateEnv({ ...example, NODE_ENV: 'development' })).not.toThrow();
   });
 
+  it('production requires the GitHub webhook secret once the App is configured (SEC-18)', () => {
+    const prod = {
+      ...base,
+      NODE_ENV: 'production',
+      UNSUBSCRIBE_TOKEN_SECRET: 'a-real-unsubscribe-secret-0123456789abcdef',
+      GITHUB_APP_ID: '12345',
+    };
+    expect(() => validateEnv(prod)).toThrow(/GITHUB_WEBHOOK_SECRET: is required in production/);
+    expect(() => validateEnv({ ...prod, GITHUB_WEBHOOK_SECRET: 'short' })).toThrow(
+      /at least 20 characters/,
+    );
+    expect(() =>
+      validateEnv({ ...prod, GITHUB_WEBHOOK_SECRET: 'a-long-random-webhook-secret-123' }),
+    ).not.toThrow();
+    expect(() => validateEnv({ ...prod, GITLAB_WEBHOOK_SECRET: 'weak' })).toThrow(
+      /GITLAB_WEBHOOK_SECRET/,
+    );
+    // Not configured → not required; development never requires it.
+    const { GITHUB_APP_ID: _id, ...noApp } = prod;
+    expect(() => validateEnv(noApp)).not.toThrow();
+    expect(() => validateEnv({ ...prod, NODE_ENV: 'development' })).not.toThrow();
+  });
+
+  it('parses ADMIN_USER_IDS and the retention / shutdown defaults', () => {
+    const env = validateEnv({ ...base, ADMIN_USER_IDS: ' cmabc123 , cmdef456 ,' });
+    expect(env.ADMIN_USER_IDS).toEqual(['cmabc123', 'cmdef456']);
+    expect(validateEnv(base).ADMIN_USER_IDS).toEqual([]);
+    expect(() => validateEnv({ ...base, ADMIN_USER_IDS: 'x;drop' })).toThrow(/ADMIN_USER_IDS/);
+    expect(validateEnv(base)).toMatchObject({
+      RETENTION_SYNC_RUNS_DAYS: 90,
+      RETENTION_SYNC_RUNS_PER_INTEGRATION: 200,
+      RETENTION_WEBHOOK_DELIVERIES_DAYS: 14,
+      RETENTION_AI_USAGE_MONTHS: 13,
+      SHUTDOWN_GRACE_MS: 25_000,
+    });
+  });
+
   it('reports every missing or malformed required variable in one readable error', () => {
     let error: unknown;
     try {

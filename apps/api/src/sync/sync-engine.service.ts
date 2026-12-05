@@ -30,8 +30,13 @@ import {
   ProviderUnavailableError,
 } from '../providers/provider.errors';
 import { IntegrationTokensService } from './integration-tokens.service';
-import { type RepoRef, SyncWriter, type WriteScope } from './sync-writer';
-import { CURSOR_OVERLAP_MS, RECENT_WINDOW_DAYS } from './sync.constants';
+import { recomputeFrom, type RepoRef, SyncWriter, type WriteScope } from './sync-writer';
+import {
+  CURSOR_OVERLAP_MS,
+  ERROR_AFTER_CONSECUTIVE_FAILURES,
+  RECENT_WINDOW_DAYS,
+  isSyncable,
+} from './sync.constants';
 
 import type { Env } from '../config/env';
 
@@ -222,7 +227,7 @@ export class SyncEngine {
         config: true,
       },
     });
-    if (integration?.status !== IntegrationStatus.ACTIVE) {
+    if (!isSyncable(integration?.status)) {
       await this.finish(
         run,
         SyncStatus.FAILED,
@@ -397,7 +402,7 @@ export class SyncEngine {
       await save({ stage: SyncStage.ROLLUPS });
       await this.metrics.enqueueRecompute({
         userId,
-        from: windowFrom.toISOString(),
+        from: recomputeFrom(scope, windowFrom).toISOString(),
         to: windowTo.toISOString(),
         reason: 'sync',
       });
@@ -664,9 +669,54 @@ export class SyncEngine {
         data: { lastSyncedAt: now, ...(ok ? { lastSuccessfulSyncAt: now } : {}) },
       }),
     ]);
+    await this.updateHealth(run, ok, status, error.errorCode ?? null);
     // "Sync problems" email (F-65; preference checked by the worker, at most one per day).
     if (status === SyncStatus.FAILED && error.errorCode !== 'INTEGRATION_NEEDS_REAUTH') {
       await this.notifications.syncProblem(run.userId, run.integrationId, 'sync_failed', now);
+    }
+  }
+
+  /**
+   * Automatic integration health (DATA-11): ERROR after N consecutive failed runs (auth failures
+   * have their own NEEDS_REAUTH state), back to ACTIVE after the next successful run.
+   */
+  private async updateHealth(
+    run: SyncRun,
+    ok: boolean,
+    status: SyncStatus,
+    errorCode: string | null,
+  ): Promise<void> {
+    if (run.kind === SyncKind.TARGETED) return;
+    if (ok) {
+      await this.prisma.integration.updateMany({
+        where: { id: run.integrationId, userId: run.userId, status: IntegrationStatus.ERROR },
+        data: { status: IntegrationStatus.ACTIVE, statusReason: null },
+      });
+      return;
+    }
+    if (status !== SyncStatus.FAILED || errorCode === 'INTEGRATION_NEEDS_REAUTH') return;
+    const recent = await this.prisma.syncRun.findMany({
+      where: {
+        userId: run.userId,
+        integrationId: run.integrationId,
+        kind: { not: SyncKind.TARGETED },
+        finishedAt: { not: null },
+      },
+      orderBy: { finishedAt: 'desc' },
+      take: ERROR_AFTER_CONSECUTIVE_FAILURES,
+      select: { status: true },
+    });
+    if (
+      recent.length === ERROR_AFTER_CONSECUTIVE_FAILURES &&
+      recent.every((r) => r.status === SyncStatus.FAILED)
+    ) {
+      const { count } = await this.prisma.integration.updateMany({
+        where: { id: run.integrationId, userId: run.userId, status: IntegrationStatus.ACTIVE },
+        data: { status: IntegrationStatus.ERROR, statusReason: 'REPEATED_SYNC_FAILURES' },
+      });
+      if (count > 0) {
+        this.logger.warn({ integrationId: run.integrationId }, 'Integration marked ERROR');
+      }
     }
   }
 

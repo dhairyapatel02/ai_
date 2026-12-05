@@ -438,7 +438,11 @@ curl -i -X POST http://localhost:4000/api/webhooks/github -H 'content-type: appl
   (deliveries signed with the old secret are rejected).
 - `TOKEN_ENCRYPTION_KEYS` / `TOKEN_ENCRYPTION_ACTIVE_KEY` — `openssl rand -base64 32` per key.
   **Rotation:** add the new key (`1:<old>,2:<new>`), set `TOKEN_ENCRYPTION_ACTIVE_KEY=2`, deploy,
-  run `npx tsx apps/api/prisma/scripts/reencrypt-tokens.ts`, then remove the old key.
+  run `npm run tokens:reencrypt -w apps/api` (compare-and-set, safe while syncs run, idempotent),
+  then remove the old key. Step by step:
+  [`docs/runbooks/token-key-rotation.md`](docs/runbooks/token-key-rotation.md).
+- **JWT signing keys** rotate automatically every 90 days, with a 1-day grace period for tokens
+  signed by the previous key.
 
 ## Full stack with Docker
 
@@ -455,6 +459,86 @@ the stack anywhere. The web image is a production build, so the dev login is off
 or Google sign-in to log in. Seed the containerised database from your machine with
 `npm run db:seed` (it uses `localhost:5432`). Behind a registry rate limit, pass a mirror:
 `docker compose build --build-arg NODE_IMAGE=mirror.gcr.io/library/node:22-alpine`.
+
+## Operations
+
+Production settings added in P14. Every one is optional; unset means off or the safe default. The
+full list is in [`.env.example`](.env.example) → Operations. The runbooks, dashboard panels and
+alert rules are in [`docs/runbooks/`](docs/runbooks/README.md).
+
+| Setting                                                 | Default                  | What it does                                                                                                                                                                                                                                              |
+| ------------------------------------------------------- | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `METRICS_TOKEN`                                         | unset (404)              | Enables `GET /api/ops/metrics` (Prometheus) for `Authorization: Bearer <token>`: queue depth per state, sync runs in the last 24 h by status, integrations by status, Node process metrics. Aggregates only                                               |
+| `ADMIN_USER_IDS`                                        | unset (not mounted)      | Comma-separated user ids allowed to open the queue dashboard (Bull Board) at web `/admin/queues` → API `/api/admin/queues`. Access uses a single-use ticket, then a 15-minute HttpOnly cookie                                                             |
+| `TRUST_PROXY_HOPS`                                      | `0`                      | Number of reverse proxies in front of the API. **Set it in production**, or every anonymous client shares the proxy's IP for rate limits                                                                                                                  |
+| `SHUTDOWN_GRACE_MS`                                     | `25000`                  | On SIGTERM: readiness (`/api/health`) turns 503, connections drain, workers finish their jobs, then the process exits                                                                                                                                     |
+| `RETENTION_*`                                           | DATA_MODEL_V2 §6         | Daily retention job on the `maintenance` queue: sync runs 90 days / 200 per integration, webhook deliveries 14 days, digest deliveries 365 days, AI usage and old scores 13 months, expired sessions after 7 days. `RETENTION_ENABLED=false` turns it off |
+| `WEBHOOK_INVALID_SIGNATURES_PER_MINUTE`                 | `30`                     | Per-IP cap on webhook requests with a bad signature (429 above it)                                                                                                                                                                                        |
+| `WEBHOOK_SYNC_COOLDOWN_SECONDS`                         | `300`                    | Webhook bursts coalesce per integration into one sync plus one trailing sync                                                                                                                                                                              |
+| `SENTRY_DSN`, `SENTRY_ENVIRONMENT`, `SENTRY_RELEASE`    | unset (off)              | Error tracking for the API, the worker and the web server. Events are scrubbed: no tokens, emails, headers, bodies or query strings; the user id only                                                                                                     |
+| `NEXT_PUBLIC_SENTRY_DSN` (+ `_ENVIRONMENT`, `_RELEASE`) | unset (SDK never loaded) | Browser error tracking; inlined at build time                                                                                                                                                                                                             |
+| `DATABASE_POOL_MAX`                                     | `20`                     | Postgres connections per API or worker process. Size it so that processes × pool stays under `max_connections`                                                                                                                                            |
+
+**Health:** `GET /api/health` (readiness: database and Redis) and `GET /api/health/live`
+(liveness). **Tracing:** each request gets a `requestId` (`X-Request-Id`), and the W3C
+`traceparent` is carried from the browser through the API into queued jobs (`X-Trace-Id`). Both ids
+appear in every log line and error report.
+
+**Performance checks** ([`docs/v2/qa/PERF_REPORT.md`](docs/v2/qa/PERF_REPORT.md)):
+
+```bash
+npm run db:seed:heavy
+```
+
+```bash
+npx tsx apps/api/test/perf/load-test.ts --rate 50 --duration 30
+```
+
+```bash
+LH_COOKIE='__Secure-better-auth.session_token=…' npm run perf:lighthouse -- http://localhost:3000 lighthouse-out
+```
+
+`perf:lighthouse` runs Lighthouse on the 13 main pages (mobile and desktop) against a production
+web build. It exits 1 when a page exceeds the JS budget: 420 kB compressed, 580 kB on the
+dashboard and impact pages.
+
+**Backups:** a `pg_dump --format=custom` / `pg_restore` drill and the restore steps are in
+[`docs/runbooks/db-restore.md`](docs/runbooks/db-restore.md).
+
+## Security
+
+The P14 review, its fixes and the verified-safe areas are in
+[`docs/v2/qa/SECURITY_REPORT.md`](docs/v2/qa/SECURITY_REPORT.md). Privacy: [`docs/PRIVACY.md`](docs/PRIVACY.md)
+(draft for legal review).
+
+- **Production refuses example secrets.** The API will not boot with the `.env.example` values of
+  `TOKEN_ENCRYPTION_KEYS`, `OAUTH_STATE_SECRET` or `UNSUBSCRIBE_TOKEN_SECRET`; the web app will not
+  boot with the example `BETTER_AUTH_SECRET`. Once the GitHub App is configured, production
+  requires `GITHUB_WEBHOOK_SECRET`, and every webhook secret that is set must be ≥ 20 characters.
+- **Headers:** the web app sends a nonce-based CSP (`'strict-dynamic'`, no `'unsafe-eval'`,
+  `frame-ancestors 'none'`) and `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`,
+  `Permissions-Policy` and COOP headers, plus HSTS in production over HTTPS. The API uses helmet.
+- **Account linking:** a social sign-in links to an existing account only when the provider
+  reports the email as verified **and** the local email is verified.
+- **Legacy v0.1 users** have an unverified local email, so their first social sign-in cannot link
+  automatically. Policy: an operator confirms the user owns the address out of band (for example
+  a reply from that mailbox). Then run:
+
+  ```bash
+  npm run legacy:verify-email -w apps/api -- <email>
+  ```
+
+  The script marks that email verified. It refuses unknown users and users who already have a
+  social sign-in, and it is idempotent. The user then signs in with GitHub or Google and the
+  accounts link.
+
+- **Logs** contain an allow-list of request headers only (never cookies, authorization, webhook
+  tokens or signatures) and no request bodies. An integration test greps the logs for real-looking
+  tokens.
+- **Supply chain:** CI audits production dependencies (`npm audit --omit=dev --audit-level=high`)
+  and runs gitleaks over the full history (`secrets` job). Dependabot updates npm packages, GitHub
+  Actions and the Docker base images weekly. Reviewed false positives are fingerprinted in
+  `.gitleaksignore`.
 
 ## Quality checks and tests
 
@@ -533,11 +617,12 @@ so the real JWT verification path runs. E2E tests sign in through `POST /api/dev
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every pull request and on pushes
 to `main`:
 
-1. **quality** — lint, format check, design-token contrast, typecheck, unit tests, `npm audit` for
-   API and web production deps
+1. **quality** — lint, format check, design-token contrast, typecheck, unit tests, `npm audit`
+   (no high/critical) for API and web production deps
 2. **integration** — API integration tests with Postgres 16 + Redis 7 service containers
 3. **e2e** — build all workspaces, migrate + seed, Playwright smoke (report uploaded on failure)
 4. **docker** — `docker compose build`, start the stack, wait for healthchecks, probe `/api/health`
+5. **secrets** — gitleaks 8.30.1 (pinned image) over the full git history
 
 ## Web app (`apps/web`)
 

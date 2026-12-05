@@ -9,6 +9,14 @@ export const ONBOARDING_STEP_PATHS = {
 } as const;
 export type OnboardingStep = keyof typeof ONBOARDING_STEP_PATHS;
 
+/**
+ * A connected integration the wizard can continue with: `active`, or `error` (the API marks an
+ * integration `error` after repeated non-auth sync failures; it stays syncable — DATA-11).
+ */
+export function isConnectedIntegration(i: Pick<IntegrationSummary, 'status'>): boolean {
+  return i.status === 'active' || i.status === 'error';
+}
+
 /** Where `/onboarding` resumes: the saved step, else repositories when GitHub is already connected. */
 export function onboardingPath(
   step: string | null,
@@ -17,7 +25,7 @@ export function onboardingPath(
   if (step && step in ONBOARDING_STEP_PATHS) {
     return ONBOARDING_STEP_PATHS[step as OnboardingStep];
   }
-  const connected = integrations.some((i) => i.status === 'active');
+  const connected = integrations.some(isConnectedIntegration);
   return connected ? ONBOARDING_STEP_PATHS.repositories : ONBOARDING_STEP_PATHS.connect;
 }
 

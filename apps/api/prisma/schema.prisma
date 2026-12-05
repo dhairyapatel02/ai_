@@ -283,6 +283,8 @@ model UserSettings {
   updatedAt             DateTime   @updatedAt @map("updated_at")
   user                  User       @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  /// Hourly digest fan-out reads opted-in users whose digest day is today somewhere (P14).
+  @@index([digestEnabled, digestDayOfWeek])
   @@map("user_settings")
 }
 

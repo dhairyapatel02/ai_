@@ -8,6 +8,7 @@ name: devimpact
 # public: set real ones in `.env` before exposing this stack anywhere (README → Docker).
 x-api-env: &api-env
   DATABASE_URL: postgresql://devimpact:devimpact_password@postgres:5432/devimpact
+  DATABASE_POOL_MAX: ${DATABASE_POOL_MAX:-20}
   REDIS_URL: redis://redis:6379
   WEB_URL: ${WEB_URL:-http://localhost:3000}
   RUN_WORKER_IN_API: 'false'
@@ -34,6 +35,17 @@ x-api-env: &api-env
   LINEAR_CLIENT_ID: ${LINEAR_CLIENT_ID:-}
   LINEAR_CLIENT_SECRET: ${LINEAR_CLIENT_SECRET:-}
   LINEAR_WEBHOOK_SECRET: ${LINEAR_WEBHOOK_SECRET:-}
+  # Operations (P14; README → Operations). All optional.
+  SENTRY_DSN: ${SENTRY_DSN:-}
+  SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-}
+  SENTRY_RELEASE: ${SENTRY_RELEASE:-}
+  METRICS_TOKEN: ${METRICS_TOKEN:-}
+  ADMIN_USER_IDS: ${ADMIN_USER_IDS:-}
+  TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-0}
+  SHUTDOWN_GRACE_MS: ${SHUTDOWN_GRACE_MS:-25000}
+  RETENTION_ENABLED: ${RETENTION_ENABLED:-true}
+  WEBHOOK_SYNC_COOLDOWN_SECONDS: ${WEBHOOK_SYNC_COOLDOWN_SECONDS:-300}
+  WEBHOOK_INVALID_SIGNATURES_PER_MINUTE: ${WEBHOOK_INVALID_SIGNATURES_PER_MINUTE:-30}
 
 services:
   postgres:
@@ -69,6 +81,8 @@ services:
       context: .
       dockerfile: apps/api/Dockerfile
     image: devimpact-api
+    # Graceful shutdown (P14): SHUTDOWN_GRACE_MS (25 s) + margin before Docker sends SIGKILL.
+    stop_grace_period: 30s
     ports:
       - '4000:4000'
     env_file:
@@ -95,6 +109,8 @@ services:
       context: .
       dockerfile: apps/api/Dockerfile
     image: devimpact-api
+    # Graceful shutdown (P14): SHUTDOWN_GRACE_MS (25 s) + margin before Docker sends SIGKILL.
+    stop_grace_period: 30s
     command: ['node', 'dist/worker.js']
     env_file:
       - path: .env
@@ -120,6 +136,7 @@ services:
       dockerfile: apps/web/Dockerfile
       args:
         NEXT_PUBLIC_API_URL: http://localhost:4000/api
+        NEXT_PUBLIC_SENTRY_DSN: ${NEXT_PUBLIC_SENTRY_DSN:-}
     image: devimpact-web
     ports:
       - '3000:3000'
@@ -132,6 +149,7 @@ services:
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-compose-local-only-better-auth-secret-0123456789}
       # Server Components call the API inside the compose network (the browser uses localhost:4000).
       API_INTERNAL_URL: http://api:4000/api
+      SENTRY_DSN: ${SENTRY_DSN:-}
       # Production build: dev login is always off here, whatever ENABLE_DEV_LOGIN says.
     depends_on:
       api:

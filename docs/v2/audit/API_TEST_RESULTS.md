@@ -324,3 +324,51 @@ No error is returned with a 2xx status any more (API-01); no request without a v
 | DEST-1 | `DELETE /documents/cmwizv60i00h27dbhveq4mab1` | cmwizv… | 200 | 404 | ✅ other user's id → 404 (ownership) |
 | DEST-2 | `DELETE /integrations/cmwizv5yz00f17dbhakh7j9c8` | cmwizv… | 200 | 404 | ✅ other user's id → 404 (ownership) |
 | DEST-3 | `GET /activity/summary` | cmwizv… | 200 | 200 | ✅ 200: x-user-id ignored — caller's own data |
+
+## v2 re-run (Phase 14, 2026-12-05)
+
+The same probe script runs against the P14 API with `PROBE_AUTH=v2`, mapped as in P05:
+- the JWKS is served by `v2-auth-helper.mjs`;
+- Anthropic is mocked;
+- phases `all`, `destructive` and `auth-extra` all run.
+
+Users:
+- Alice: the seeded demo user.
+- Bob: the heavy seed user. A throw-away document was cloned for him, so the cross-user document
+  probes have a real foreign id to aim at.
+
+Raw log: `logs/api-probes-p14.jsonl` (78 probes). The 12 `GEN-R*-mock` probes target the v1
+`/generate/*` endpoints, which no longer exist; generation is covered by the documents
+integration specs and E2E.
+
+| P14 status | Count |
+|---|---|
+| 200 | 9 |
+| 204 | 1 (CORS preflight) |
+| 400 | 15 |
+| 401 | 11 |
+| 404 | 41 |
+| 503 | 1 (GitHub App not configured in this run, as in P05) |
+
+**Every v1 🔴/🟠 behaviour stays closed:**
+- No 500s.
+- No request without a valid JWT succeeds: the forged-key JWT and missing credentials give 401 on
+  every live route.
+- Every 2xx returns only the caller's data. `x-user-id: <bob>` with Alice's token returns Alice's
+  integration, sync status and commits.
+- Bob's document and integration still exist after the `destructive` phase: the foreign-id
+  deletes return 404.
+- Invalid input is a 400 with field details.
+
+**Differences from P05**, all intended:
+
+| Probes | P05 → P14 | Why |
+|---|---|---|
+| AUTH-5…8 `GET /auth/me` | 200/401 → 404 | Replaced by `GET /me`; the v1 path is gone |
+| SYNC-1…4 `POST /sync/trigger` | 202/401 → 404 | Replaced by `POST /sync` (runs listed at `GET /sync/runs`) |
+| ACT-14…17, DEST-3 `GET /activity/summary` | 200/400/401 → 404 | Replaced by `/metrics/*` and `/activity/feed` |
+| GEN-1…8 `/generate/*` | 200/400/401 → 404 | Replaced by document generation under `/documents` and `GET /impact` |
+| ACT-10 `GET /activity/prs?limit=5` | 200 → 400 | `role=authored\|reviewed` is required since DATA-01 (P06) separated authored from reviewed PRs |
+
+Unknown routes answer 404 before authentication, as Nest does by default. That reveals only
+whether a route exists, which the public API contract documents anyway.

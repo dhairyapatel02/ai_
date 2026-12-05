@@ -29,7 +29,7 @@ export class WebhooksController {
     @Headers('x-github-delivery') delivery?: string,
     @Headers('x-hub-signature-256') signature?: string,
   ) {
-    return this.webhooks.receiveGitHub(req.body, { event, delivery, signature });
+    return this.webhooks.receiveGitHub(req.body, { event, delivery, signature }, req.ip);
   }
 
   /** GitLab project/group webhook (`X-Gitlab-Token` = GITLAB_WEBHOOK_SECRET). */
@@ -49,7 +49,12 @@ export class WebhooksController {
     @Headers('x-gitlab-event-uuid') delivery?: string,
     @Headers('x-gitlab-token') token?: string,
   ) {
-    return this.webhooks.receiveProvider('gitlab', req.body, { event, delivery, signature: token });
+    return this.webhooks.receiveProvider(
+      'gitlab',
+      req.body,
+      { event, delivery, signature: token },
+      req.ip,
+    );
   }
 
   /** Jira Cloud webhook (`X-Hub-Signature: sha256=…` with JIRA_WEBHOOK_SECRET). */
@@ -68,7 +73,7 @@ export class WebhooksController {
     @Headers('x-atlassian-webhook-identifier') delivery?: string,
     @Headers('x-hub-signature') signature?: string,
   ) {
-    return this.webhooks.receiveProvider('jira', req.body, { delivery, signature });
+    return this.webhooks.receiveProvider('jira', req.body, { delivery, signature }, req.ip);
   }
 
   /** Linear OAuth-app webhook (`Linear-Signature`, HMAC + 60 s timestamp window). */
@@ -88,6 +93,11 @@ export class WebhooksController {
     @Headers('linear-delivery') delivery?: string,
     @Headers('linear-signature') signature?: string,
   ) {
-    return this.webhooks.receiveProvider('linear', req.body, { event, delivery, signature });
+    return this.webhooks.receiveProvider(
+      'linear',
+      req.body,
+      { event, delivery, signature },
+      req.ip,
+    );
   }
 }

@@ -3,6 +3,7 @@ import { SyncTrigger } from '@prisma/client';
 import Redis from 'ioredis';
 import request from 'supertest';
 
+import { MetricsQueueService } from '../../src/metrics/metrics-queue.service';
 import { METRICS_QUEUE, SYNC_QUEUE, syncJobId } from '../../src/sync/sync.constants';
 import { SyncService } from '../../src/sync/sync.service';
 import { createTestApp, type TestApp } from '../utils/app';
@@ -268,6 +269,41 @@ describe('Sync engine v2 (integration, fake GitHub)', () => {
       await t.prisma.commit.count({ where: { sha: 'e000000000000000000000000000000000000001' } }),
     ).toBe(1);
     expect(await t.prisma.pullRequest.count({ where: { externalId: 'PR_app_2' } })).toBe(1);
+  });
+
+  it('DATA-12: a late revert widens the metrics recompute range to the merge period', async () => {
+    const { user, integration } = await connectedUser();
+    await runSync(t, user.id, integration.id);
+    const billing = gh.dataset.pullRequests.find((p) => p.nodeId === 'PR_api_10');
+    if (!billing?.mergedAt) throw new Error('fixture PR_api_10 missing');
+    const now = new Date().toISOString();
+    billing.updatedAt = now;
+    billing.crossReferences = [
+      {
+        title: 'Revert "Billing v2"',
+        url: 'https://github.com/acme/api/pull/11',
+        state: 'MERGED',
+        mergedAt: now,
+        repo: 'acme/api',
+        at: now,
+      },
+    ];
+    const enqueue = jest.spyOn(t.app.get(MetricsQueueService), 'enqueueRecompute');
+    try {
+      const { run } = await runSync(t, user.id, integration.id);
+      expect(run).toMatchObject({ kind: 'INCREMENTAL', status: 'SUCCEEDED' });
+      const pr = await t.prisma.pullRequest.findFirstOrThrow({
+        where: { userId: user.id, externalId: 'PR_api_10' },
+      });
+      expect(pr.revertedAt?.toISOString()).toBe(now);
+      // The incremental window starts ~1 h ago; the recompute must reach back to the merge.
+      expect(run.windowFrom!.getTime()).toBeGreaterThan(Date.parse(billing.mergedAt));
+      const froms = enqueue.mock.calls.map(([job]) => Date.parse(job.from));
+      expect(froms.length).toBeGreaterThan(0);
+      expect(Math.min(...froms)).toBeLessThanOrEqual(Date.parse(billing.mergedAt));
+    } finally {
+      enqueue.mockRestore();
+    }
   });
 
   it('rate-limit exhaustion pauses the run (WAITING_RATE_LIMIT, resumeAt) and resumes without data loss', async () => {

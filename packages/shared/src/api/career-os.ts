@@ -24,7 +24,7 @@ export const AchievementEvidenceKindWire = z.enum(['pull_request', 'commit', 're
 export type AchievementEvidenceKindWire = z.infer<typeof AchievementEvidenceKindWire>;
 
 /** Only http(s) links are stored (the UI renders them as links). */
-export const HttpUrl = z.url({ protocol: /^https?$/, message: 'Must be an http(s) URL' }).max(2000);
+export const HttpUrl = z.url({ protocol: /^https?$/, error: 'Must be an http(s) URL' }).max(2000);
 
 export const AchievementLink = z.strictObject({
   url: HttpUrl,
@@ -68,7 +68,7 @@ export const UpdateAchievementInput = z
     evidence: achievementFields.evidence.optional(),
     source: achievementFields.source.optional(),
   })
-  .refine((v) => Object.keys(v).length > 0, { message: 'Send at least one field' });
+  .refine((v) => Object.keys(v).length > 0, { error: 'Send at least one field' });
 export type UpdateAchievementInput = z.infer<typeof UpdateAchievementInput>;
 
 export const AchievementDto = z.object({
@@ -133,7 +133,7 @@ export const GoalInput = z
     achievementIds: goalFields.achievementIds.default([]),
   })
   .refine(targetAfterStart, {
-    message: 'The target date must not be before the start date',
+    error: 'The target date must not be before the start date',
     path: ['targetDate'],
   });
 export type GoalInput = z.input<typeof GoalInput>;
@@ -149,9 +149,9 @@ export const UpdateGoalInput = z
     metricTarget: goalFields.metricTarget,
     achievementIds: goalFields.achievementIds.optional(),
   })
-  .refine((v) => Object.keys(v).length > 0, { message: 'Send at least one field' })
+  .refine((v) => Object.keys(v).length > 0, { error: 'Send at least one field' })
   .refine(targetAfterStart, {
-    message: 'The target date must not be before the start date',
+    error: 'The target date must not be before the start date',
     path: ['targetDate'],
   });
 export type UpdateGoalInput = z.infer<typeof UpdateGoalInput>;
@@ -198,7 +198,7 @@ export const UnsubscribeInput = z.strictObject({
     .string()
     .min(10)
     .max(512)
-    .regex(/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/, { message: 'Malformed token' }),
+    .regex(/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/, { error: 'Malformed token' }),
 });
 export type UnsubscribeInput = z.infer<typeof UnsubscribeInput>;
 

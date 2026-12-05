@@ -7,7 +7,9 @@ import { PrismaClient } from '@prisma/client';
  */
 export function prismaAdapter(connectionString = process.env.DATABASE_URL): PrismaPg {
   if (!connectionString) throw new Error('DATABASE_URL is required');
-  return new PrismaPg({ connectionString });
+  // Pool size (P14, PERF_REPORT § Connection pool): DATABASE_POOL_MAX, default 20.
+  const max = Number(process.env.DATABASE_POOL_MAX ?? 20);
+  return new PrismaPg({ connectionString, max: Number.isInteger(max) && max > 0 ? max : 20 });
 }
 
 export function createPrismaClient(connectionString?: string): PrismaClient {

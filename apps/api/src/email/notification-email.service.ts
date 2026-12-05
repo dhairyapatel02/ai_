@@ -6,7 +6,7 @@ import { DocumentStatus, DocumentType } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { clean, esc, safeHref } from './digest-template';
 import { EMAIL_TRANSPORT, type NotificationJobData } from './email.constants';
-import { createUnsubscribeToken } from './unsubscribe-token';
+import { createUnsubscribeToken, listUnsubscribeHeaders } from './unsubscribe-token';
 
 import type { Env } from '../config/env';
 import type { EmailTransport } from './transports';
@@ -107,7 +107,7 @@ export class NotificationEmailService {
       subject: message.subject,
       html,
       text,
-      headers: { 'List-Unsubscribe': `<${unsubscribe}>` },
+      headers: listUnsubscribeHeaders(unsubscribe),
     });
     this.logger.log({ userId: job.userId, kind: job.kind }, 'notification email sent');
     return 'sent';

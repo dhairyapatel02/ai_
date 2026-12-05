@@ -1,6 +1,7 @@
 'use client';
 
 import { ErrorState } from '@/components/states';
+import { useReportError } from '@/lib/error-reporting';
 
 export default function SystemError({
   error,
@@ -9,6 +10,7 @@ export default function SystemError({
   error: Error & { digest?: string };
   retry: () => void;
 }) {
+  useReportError(error);
   return (
     <ErrorState
       error={error}

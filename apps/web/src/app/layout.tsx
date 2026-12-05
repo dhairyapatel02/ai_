@@ -1,4 +1,5 @@
 import { Instrument_Sans, JetBrains_Mono } from 'next/font/google';
+import { headers } from 'next/headers';
 
 import { Providers } from './providers';
 
@@ -37,12 +38,14 @@ export const viewport: Viewport = {
   ],
 };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  // Per-request CSP nonce from src/proxy.ts (SEC-08); undefined outside the proxy matcher.
+  const nonce = (await headers()).get('x-nonce') ?? undefined;
   return (
     // next-themes sets the `dark` class before paint (inline script) → no theme flash.
     <html lang="en" suppressHydrationWarning className={`${sans.variable} ${mono.variable}`}>
       <body>
-        <Providers>{children}</Providers>
+        <Providers nonce={nonce}>{children}</Providers>
       </body>
     </html>
   );

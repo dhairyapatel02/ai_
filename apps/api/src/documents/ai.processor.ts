@@ -3,6 +3,7 @@ import { Logger } from '@nestjs/common';
 import { Job } from 'bullmq';
 
 import { AI_JOBS, AI_QUEUE, type AiGenerateJobData, type AiJobResult } from '../ai/ai.constants';
+import { runJobInTrace } from '../observability/queue-trace';
 import { DocumentGenerationService } from './document-generation.service';
 
 /** Dispatch shared by the BullMQ processor and the in-process test worker. */
@@ -32,7 +33,11 @@ export class AiProcessor extends WorkerHost {
     super();
   }
 
-  async process(job: Job<AiGenerateJobData>): Promise<unknown> {
+  process(job: Job<AiGenerateJobData>): Promise<unknown> {
+    return runJobInTrace(job, () => this.handle(job));
+  }
+
+  private async handle(job: Job<AiGenerateJobData>): Promise<unknown> {
     const run = handleAiJob(this.generation, job);
     if (!run) {
       this.logger.warn({ name: job.name }, 'Unknown ai job ignored');

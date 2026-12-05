@@ -11,6 +11,7 @@ describe('onboarding resume (FLOWS F2)', () => {
   it('starts at connect, or at repositories when GitHub is already connected', () => {
     expect(onboardingPath(null)).toBe('/onboarding/connect');
     expect(onboardingPath(null, [{ status: 'active' }])).toBe('/onboarding/repositories');
+    expect(onboardingPath(null, [{ status: 'error' }])).toBe('/onboarding/repositories');
     expect(onboardingPath('unknown', [{ status: 'needs_reauth' }])).toBe('/onboarding/connect');
   });
 });

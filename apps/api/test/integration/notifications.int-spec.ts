@@ -83,6 +83,12 @@ describe('Weekly digest and notifications (integration)', () => {
       const auckland = await digestUser('Pacific/Auckland');
       const la = await digestUser('America/Los_Angeles');
       await digestUser('Europe/London', false); // opted out
+      // Digest day Wednesday: never "today" anywhere on a Sunday/Monday UTC, so not even read.
+      const wednesday = await digestUser('Europe/Berlin');
+      await t.prisma.userSettings.update({
+        where: { userId: wednesday.id },
+        data: { digestDayOfWeek: 3 },
+      });
       const scheduler = new DigestScheduler(
         queue as never,
         t.prisma,
@@ -133,9 +139,11 @@ describe('Weekly digest and notifications (integration)', () => {
       expect(mail?.html).not.toContain('<invoice>');
       expect(mail?.text).toContain('Worth capturing:');
       expect(mail?.text).toMatch(/\/activity\?item=pr_merged%3Ac/);
+      // RFC 8058 one-click (GAP-21): the web handler, same signed token as the visible link.
       expect(mail?.headers?.['List-Unsubscribe']).toMatch(
-        /^<http:\/\/localhost:3000\/unsubscribe\?token=/,
+        /^<http:\/\/localhost:3000\/api\/unsubscribe\/one-click\?token=/,
       );
+      expect(mail?.headers?.['List-Unsubscribe-Post']).toBe('List-Unsubscribe=One-Click');
       const row = await t.prisma.digestDelivery.findFirstOrThrow({ where: { userId: user.id } });
       expect(row).toMatchObject({ status: 'SENT', error: null });
 

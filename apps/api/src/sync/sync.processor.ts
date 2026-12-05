@@ -2,12 +2,14 @@ import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
 import { DelayedError, Job } from 'bullmq';
 
+import { runJobInTrace } from '../observability/queue-trace';
 import { SyncEngine } from './sync-engine.service';
 import { SyncScheduler } from './sync-scheduler.service';
 import { SyncTargetedService } from './sync-targeted.service';
 import { SYNC_JOB_ATTEMPTS, SYNC_JOBS, SYNC_QUEUE, type SyncJobData } from './sync.constants';
 
 import type { TargetedJobData } from '../webhooks/webhooks.service';
+import type { WebhookTrailingJobData } from './sync-targeted.service';
 
 /**
  * Consumer of the `sync` queue (worker process; also the API when RUN_WORKER_IN_API=true).
@@ -25,7 +27,14 @@ export class SyncProcessor extends WorkerHost {
     super();
   }
 
-  async process(
+  process(
+    job: Job<SyncJobData | TargetedJobData | Record<string, never>>,
+    token?: string,
+  ): Promise<unknown> {
+    return runJobInTrace(job, () => this.handle(job, token));
+  }
+
+  private async handle(
     job: Job<SyncJobData | TargetedJobData | Record<string, never>>,
     token?: string,
   ): Promise<unknown> {
@@ -47,6 +56,8 @@ export class SyncProcessor extends WorkerHost {
         return { ok: true };
       case SYNC_JOBS.fanout:
         return this.scheduler.fanout(new Date());
+      case SYNC_JOBS.webhookTrailing:
+        return this.targeted.runTrailing(job.data as unknown as WebhookTrailingJobData);
       default:
         this.logger.warn({ name: job.name }, 'Unknown sync job ignored');
         return null;

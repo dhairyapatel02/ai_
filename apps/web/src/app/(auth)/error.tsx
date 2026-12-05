@@ -1,6 +1,7 @@
 'use client';
 
 import { ErrorState } from '@/components/states';
+import { useReportError } from '@/lib/error-reporting';
 
 export default function AuthError({
   error,
@@ -9,6 +10,7 @@ export default function AuthError({
   error: Error & { digest?: string };
   retry: () => void;
 }) {
+  useReportError(error);
   return (
     <main id="main" className="mx-auto max-w-xl px-4 py-16">
       <ErrorState

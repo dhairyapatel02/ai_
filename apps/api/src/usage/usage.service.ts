@@ -1,5 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { AiCallStatus, AiFeature, DocumentStatus, DocumentType, type Plan } from '@prisma/client';
+import {
+  AiCallStatus,
+  AiFeature,
+  DocumentStatus,
+  DocumentType,
+  type Plan,
+  type Prisma,
+} from '@prisma/client';
 
 import { AiConfig, estimateCostMicroUsd } from '../ai/ai.config';
 import { AppException } from '../common/app-exception';
@@ -82,11 +89,16 @@ export class UsageService {
     });
   }
 
-  async used(userId: string, group: QuotaGroup, now = new Date()): Promise<number> {
+  async used(
+    userId: string,
+    group: QuotaGroup,
+    now = new Date(),
+    db: Prisma.TransactionClient = this.prisma,
+  ): Promise<number> {
     const { start, end } = utcMonth(undefined, now);
     const features = group === 'generations' ? GENERATION_FEATURES : QUICK_FEATURES;
     const [counted, inFlight] = await Promise.all([
-      this.prisma.aiUsage.count({
+      db.aiUsage.count({
         where: {
           userId,
           countsTowardQuota: true,
@@ -95,7 +107,7 @@ export class UsageService {
         },
       }),
       group === 'generations'
-        ? this.prisma.generatedDocument.count({
+        ? db.generatedDocument.count({
             where: {
               userId,
               type: { in: GENERATION_TYPES },
@@ -108,15 +120,20 @@ export class UsageService {
   }
 
   /** Throws `402 QUOTA_EXCEEDED { feature, used, limit, resetsAt }` when the month is used up. */
-  async assertQuota(userId: string, group: QuotaGroup, now = new Date()): Promise<void> {
-    const user = await this.prisma.user.findUnique({
+  async assertQuota(
+    userId: string,
+    group: QuotaGroup,
+    now = new Date(),
+    db: Prisma.TransactionClient = this.prisma,
+  ): Promise<void> {
+    const user = await db.user.findUnique({
       where: { id: userId },
       select: { plan: true },
     });
     const plan: Plan = user?.plan ?? 'FREE';
     const limits = limitsFor(plan);
     const limit = group === 'generations' ? limits.aiGenerationsPerMonth : limits.aiQuickPerMonth;
-    const used = await this.used(userId, group, now);
+    const used = await this.used(userId, group, now, db);
     if (used >= limit) {
       const { end } = utcMonth(undefined, now);
       throw new AppException(
@@ -127,6 +144,23 @@ export class UsageService {
         { feature: group, used, limit, resetsAt: end.toISOString() },
       );
     }
+  }
+
+  /**
+   * Quota check + the write that consumes it, atomically per user (P14 quota-bypass test): a
+   * transaction-scoped advisory lock serialises concurrent requests of the same user, so N
+   * parallel `POST /documents` at `limit - 1` start exactly one generation, not N.
+   */
+  async withQuota<T>(
+    userId: string,
+    group: QuotaGroup,
+    consume: (tx: Prisma.TransactionClient) => Promise<T>,
+  ): Promise<T> {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`quota:${group}:${userId}`}))`;
+      await this.assertQuota(userId, group, new Date(), tx);
+      return consume(tx);
+    });
   }
 
   async usage(userId: string, month?: string, now = new Date()): Promise<UsageResponse> {

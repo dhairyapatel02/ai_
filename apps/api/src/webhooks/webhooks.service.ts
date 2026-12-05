@@ -2,15 +2,19 @@ import { createHash } from 'node:crypto';
 
 import { InjectQueue } from '@nestjs/bullmq';
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Provider, WebhookStatus } from '@prisma/client';
 import { Queue } from 'bullmq';
+import Redis from 'ioredis';
 
 import { AppException } from '../common/app-exception';
 import { PrismaService } from '../prisma/prisma.service';
 import { PROVIDER_ENUM, ProviderRegistry } from '../providers/provider-registry';
 import { ACTIVITY_PROVIDER } from '../providers/providers.module';
+import { REDIS_CLIENT } from '../redis/redis.module';
 import { SYNC_JOBS, SYNC_QUEUE, targetedJobId } from '../sync/sync.constants';
 
+import type { Env } from '../config/env';
 import type { ActivityProvider, ProviderWebhookEvent, WebhookAccepted } from '@devimpact/shared';
 
 export interface TargetedJobData {
@@ -37,17 +41,45 @@ export class WebhooksService {
     @Inject(ACTIVITY_PROVIDER) private readonly provider: ActivityProvider,
     @InjectQueue(SYNC_QUEUE) private readonly queue: Queue<TargetedJobData>,
     private readonly registry: ProviderRegistry,
+    @Inject(REDIS_CLIENT) private readonly redis: Redis,
+    private readonly config: ConfigService<Env, true>,
   ) {}
+
+  /**
+   * Webhooks are not rate limited (providers burst legitimately), but deliveries that fail
+   * verification are: after N failures per IP and minute the endpoint answers 429 without
+   * verifying, so secrets cannot be brute-forced and HMAC work is bounded (P14).
+   */
+  private async assertNotBlocked(ip: string | undefined): Promise<void> {
+    const count = Number(await this.redis.get(this.invalidKey(ip))) || 0;
+    if (count >= this.config.get('WEBHOOK_INVALID_SIGNATURES_PER_MINUTE', { infer: true })) {
+      throw new AppException('RATE_LIMITED', 'Too many invalid webhook deliveries', {
+        class: 'webhook',
+        retryAfterSeconds: 60,
+      });
+    }
+  }
+
+  private async rejectSignature(ip: string | undefined): Promise<never> {
+    const key = this.invalidKey(ip);
+    const hits = await this.redis.incr(key);
+    if (hits === 1) await this.redis.expire(key, 60);
+    throw new AppException('WEBHOOK_SIGNATURE_INVALID', 'Invalid webhook signature');
+  }
+
+  private invalidKey(ip: string | undefined): string {
+    return `webhook-invalid:${ip ?? 'unknown'}`;
+  }
 
   async receiveGitHub(
     rawBody: unknown,
     headers: { event?: string; delivery?: string; signature?: string },
+    ip?: string,
   ): Promise<WebhookAccepted> {
     const body = Buffer.isBuffer(rawBody) ? rawBody : Buffer.alloc(0);
+    await this.assertNotBlocked(ip);
     // Authenticate first: unauthenticated callers learn nothing else about the endpoint.
-    if (!this.provider.verifyWebhook(body, headers.signature)) {
-      throw new AppException('WEBHOOK_SIGNATURE_INVALID', 'Invalid webhook signature');
-    }
+    if (!this.provider.verifyWebhook(body, headers.signature)) await this.rejectSignature(ip);
     if (
       !headers.event ||
       !EVENT_NAME.test(headers.event) ||
@@ -113,12 +145,12 @@ export class WebhooksService {
     kind: 'gitlab' | 'jira' | 'linear',
     rawBody: unknown,
     headers: { event?: string; delivery?: string; signature?: string },
+    ip?: string,
   ): Promise<WebhookAccepted> {
     const body = Buffer.isBuffer(rawBody) ? rawBody : Buffer.alloc(0);
+    await this.assertNotBlocked(ip);
     const provider = this.registry.get(PROVIDER_ENUM[kind]);
-    if (!provider.verifyWebhook(body, headers.signature)) {
-      throw new AppException('WEBHOOK_SIGNATURE_INVALID', 'Invalid webhook signature');
-    }
+    if (!provider.verifyWebhook(body, headers.signature)) await this.rejectSignature(ip);
     let payload: unknown;
     try {
       payload = JSON.parse(body.toString('utf8'));

@@ -1,7 +1,12 @@
 import { lastCompleteWeekStart, weekLabel } from './digest-builder.service';
-import { digestDue, localHour } from './digest-scheduler.service';
+import { candidateWeekdays, digestDue, localHour } from './digest-scheduler.service';
 import { clean, esc, renderDigest, type DigestContent } from './digest-template';
-import { createUnsubscribeToken, verifyUnsubscribeToken } from './unsubscribe-token';
+import { EmailSendError, MemoryEmailTransport, type EmailMessage } from './transports';
+import {
+  createUnsubscribeToken,
+  listUnsubscribeHeaders,
+  verifyUnsubscribeToken,
+} from './unsubscribe-token';
 
 const SECRET = 'unit-test-unsubscribe-secret-0123456789abcdef';
 const USER = 'cmabcdefghijklmnopqrstuvw';
@@ -88,6 +93,30 @@ describe('digest schedule (fake clock, time zones, DST)', () => {
       weekStart: '2026-11-16',
     });
     expect(digestDue(la, { ...monday9, timezone: 'Pacific/Auckland' }).due).toBe(false); // Tuesday there
+  });
+
+  it('candidateWeekdays: the UTC weekday ±1 (every time zone), wrapping Sunday/Monday', () => {
+    expect(candidateWeekdays(new Date('2026-11-22T20:00:00Z'))).toEqual([6, 7, 1]); // Sunday UTC
+    expect(candidateWeekdays(new Date('2026-11-23T00:30:00Z'))).toEqual([7, 1, 2]); // Monday UTC
+    // Every zone's local weekday at any instant is among the candidates.
+    const zones = [
+      'Pacific/Kiritimati',
+      'Pacific/Auckland',
+      'Asia/Kolkata',
+      'UTC',
+      'America/Los_Angeles',
+      'Etc/GMT+12',
+    ];
+    for (let h = 0; h < 7 * 24; h += 1) {
+      const now = new Date(Date.UTC(2026, 10, 23, h));
+      for (const timezone of zones) {
+        for (let day = 1; day <= 7; day++) {
+          if (digestDue(now, { timezone, digestDayOfWeek: day, digestHourLocal: 0 }).due) {
+            expect(candidateWeekdays(now)).toContain(day);
+          }
+        }
+      }
+    }
   });
 
   it('is not due before the local hour, due from it on (same week), not due on other days', () => {
@@ -212,9 +241,48 @@ describe('digest template', () => {
       suggestions: [],
       summary: null,
     });
-    expect(quiet.text).toContain('A quiet week on GitHub');
+    expect(quiet.text).toContain('A quiet week — no merged');
     expect(quiet.html).toContain('No merged PRs waiting to become achievements');
     expect(esc(`<'&">`)).toBe('&lt;&#39;&amp;&quot;&gt;');
     expect(clean('a\u0000b\n\nc', 10)).toBe('ab c');
+  });
+});
+
+describe('email header safety (P14)', () => {
+  const base = {
+    from: 'DevImpact <noreply@devimpact.test>',
+    to: 'dana@example.test',
+    subject: 'Your week',
+    html: '<p>x</p>',
+    text: 'x',
+  };
+
+  it('refuses CR/LF and control characters in recipient, subject and headers', async () => {
+    const transport = new MemoryEmailTransport();
+    const cases: Partial<EmailMessage>[] = [
+      { to: 'dana@example.test\r\nBcc: victim@example.test' },
+      { to: 'dana@example.test, mallory@example.test' },
+      { to: 'Dana <dana@example.test>' },
+      { subject: 'Hi\nBcc: victim@example.test' },
+      { subject: 'Hi\u0000' },
+      { headers: { 'List-Unsubscribe': '<https://x>\r\nX-Evil: 1' } },
+      { headers: { 'X-Evil\r\nBcc': 'v@example.test' } },
+    ];
+    for (const bad of cases) {
+      await expect(
+        Promise.resolve().then(() => transport.send({ ...base, ...bad })),
+      ).rejects.toBeInstanceOf(EmailSendError);
+    }
+    expect(transport.sent).toHaveLength(0);
+    await expect(transport.send({ ...base, to: "o'brien+digest@example.test" })).resolves.toEqual({
+      id: expect.any(String),
+    });
+  });
+
+  it('RFC 8058 one-click headers point at the web handler with the same token', () => {
+    expect(listUnsubscribeHeaders('https://app.test/unsubscribe?token=abc.def')).toEqual({
+      'List-Unsubscribe': '<https://app.test/api/unsubscribe/one-click?token=abc.def>',
+      'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+    });
   });
 });

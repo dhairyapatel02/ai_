@@ -45,8 +45,8 @@ export const ActivityFilterShape = PageQuery.extend({
 
 function filter<T extends z.ZodRawShape>(extra: T) {
   return ActivityFilterShape.extend(extra)
-    .refine(rangeRefinement, { message: '`from` must not be after `to`', path: ['from'] })
-    .refine(periodOrRange, { message: 'Use either `period` or `from`/`to`', path: ['period'] });
+    .refine(rangeRefinement, { error: '`from` must not be after `to`', path: ['from'] })
+    .refine(periodOrRange, { error: 'Use either `period` or `from`/`to`', path: ['period'] });
 }
 
 export const ActivityListQuery = filter({});

@@ -196,10 +196,14 @@ function ActivityFeed() {
     );
   }
 
+  // The first page carries the exact total (GAP-14); older APIs omit it ("40+ items").
+  const feedTotal = feed.data?.pages[0]?.meta.total;
   const countLabel = feed.data
-    ? feed.hasNextPage
-      ? `${items.length.toLocaleString('en-US')}+ items`
-      : plural(items.length, 'item')
+    ? feedTotal !== undefined
+      ? plural(feedTotal, 'item')
+      : feed.hasNextPage
+        ? `${items.length.toLocaleString('en-US')}+ items`
+        : plural(items.length, 'item')
     : null;
 
   return (
@@ -301,7 +305,9 @@ function ActivityFeed() {
                 ) : null}
                 <span className="text-caption text-subtle-foreground">
                   {feed.hasNextPage
-                    ? `${items.length.toLocaleString('en-US')} shown`
+                    ? feedTotal !== undefined
+                      ? `${items.length.toLocaleString('en-US')} of ${feedTotal.toLocaleString('en-US')} shown`
+                      : `${items.length.toLocaleString('en-US')} shown`
                     : isBackfilling(sync.data)
                       ? 'More history is still importing'
                       : `All ${plural(items.length, 'item')} shown`}
@@ -461,7 +467,10 @@ function evidenceItemParam(item: EvidenceItem): string | null {
   if (item.kind === 'pull_request') return `pr_merged:${item.id}`;
   if (item.kind === 'commit') return `commit:${item.id}`;
   if (item.kind === 'issue') return `issue:${item.id}`;
-  return null; // reviews open on GitHub (the evidence item has no PR id for the drawer)
+  // Reviews open the reviewed PR in the drawer (GAP-15); older APIs send no PR id.
+  if (item.kind === 'review' && item.pullRequestId)
+    return `review:${item.id}:${item.pullRequestId}`;
+  return null;
 }
 
 /** `?metric=` (from the explain drawer, FLOWS F9): the records behind a metric (A-2). */
@@ -581,7 +590,7 @@ function EvidenceList({ metric }: { metric: string }) {
                               className={cls}
                             >
                               {body}
-                              <span className="sr-only">(opens on GitHub)</span>
+                              <span className="sr-only">(opens in a new tab)</span>
                             </a>
                           ) : (
                             <div className={cls}>{body}</div>

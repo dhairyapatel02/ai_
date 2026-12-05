@@ -169,7 +169,7 @@ export async function renderPdf(doc: ExportDocument, size: PageSize = 'A4'): Pro
               h(Text, { style: s.mono }, f.ref),
               f.title ? ` — ${cleanText(f.title)}` : '',
               f.url && isHttpUrl(f.url)
-                ? h(Text, null, ' · ', h(Link, { src: f.url, style: s.link }, 'GitHub'))
+                ? h(Text, null, ' · ', h(Link, { src: f.url, style: s.link }, 'Source'))
                 : null,
             ),
           ),
@@ -198,7 +198,7 @@ export async function renderPdf(doc: ExportDocument, size: PageSize = 'A4'): Pro
       h(
         View,
         { style: s.footer, fixed: true },
-        h(Text, null, 'Written with DevImpact from GitHub activity'),
+        h(Text, null, 'Written with DevImpact from your connected sources'),
         h(Text, {
           render: ({ pageNumber, totalPages }: { pageNumber: number; totalPages: number }) =>
             `${pageNumber} / ${totalPages}`,

@@ -4,6 +4,7 @@ import Link from 'next/link';
 
 import { ErrorState } from '@/components/states';
 import { Button } from '@/components/ui/button';
+import { useReportError } from '@/lib/error-reporting';
 
 /** Route error boundary inside the shell (SCREENS S25 500): navigation keeps working. */
 export default function AppError({
@@ -13,6 +14,7 @@ export default function AppError({
   error: Error & { digest?: string };
   retry: () => void;
 }) {
+  useReportError(error);
   return (
     <ErrorState
       error={error}

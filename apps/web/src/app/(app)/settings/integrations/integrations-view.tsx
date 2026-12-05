@@ -16,7 +16,7 @@ import {
   Search,
   TriangleAlert,
 } from 'lucide-react';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 
 import { GitHubIcon } from '@/components/icons/github';
@@ -115,6 +115,16 @@ export function IntegrationsView({
   const github = integrations.data?.find(
     (i) => i.provider === 'github' && i.status !== 'disconnected',
   );
+  // The repository list and sync history only know their height once loaded: each section below
+  // them renders once they settle, so content is appended instead of pushed down (CLS 0.18 on a
+  // heavy account, P14). Same query keys as the sections: fetched here, in parallel, once.
+  const repos = useRepos(
+    { integrationId: github?.id, limit: 100, sort: 'fullName' },
+    { enabled: github !== undefined },
+  );
+  const runs = useSyncRuns(github?.id);
+  const reposSettled = github === undefined || !repos.isPending;
+  const githubSettled = reposSettled && (github === undefined || !runs.isPending);
   const errors =
     provider && provider in PROVIDER_LABELS && provider !== 'github'
       ? connectErrorsFor(PROVIDER_LABELS[provider as OAuthProviderWire])
@@ -146,13 +156,17 @@ export function IntegrationsView({
       ) : github ? (
         <>
           <ConnectionCard integration={github} />
-          <RepositoriesSection integrationId={github.id} manageUrl={github.manageUrl} />
-          <SyncHistory integrationId={github.id} />
+          <RepositoriesSection
+            integrationId={github.id}
+            manageUrl={github.manageUrl}
+            provider={github.provider}
+          />
+          {reposSettled ? <SyncHistory integrationId={github.id} /> : null}
         </>
       ) : (
         <ConnectCard />
       )}
-      {integrations.data ? <MoreSources integrations={integrations.data} /> : null}
+      {integrations.data && githubSettled ? <MoreSources integrations={integrations.data} /> : null}
     </div>
   );
 }
@@ -210,7 +224,11 @@ function ConnectedSource({ integration }: { integration: IntegrationDto }) {
         {integration.provider === 'gitlab' ? <LinkedEmails integration={integration} /> : null}
       </ConnectionCard>
       {integration.category === 'code' ? (
-        <RepositoriesSection integrationId={integration.id} manageUrl={integration.manageUrl} />
+        <RepositoriesSection
+          integrationId={integration.id}
+          manageUrl={integration.manageUrl}
+          provider={integration.provider}
+        />
       ) : null}
       <details className="group rounded-md border bg-card">
         <summary className="flex cursor-pointer items-center gap-2 px-4 py-3 text-sm font-medium">
@@ -772,11 +790,16 @@ function ConnectionCard({
 function RepositoriesSection({
   integrationId,
   manageUrl,
+  provider,
 }: {
   integrationId: string;
   manageUrl: string;
+  provider: IntegrationDto['provider'];
 }) {
   const me = useMe();
+  // One section per code host (GitHub, GitLab): a unique heading id and a provider-prefixed name
+  // keep the two landmarks distinct for screen readers (axe landmark-unique, P14).
+  const titleId = useId();
   const repos = useRepos({ integrationId, limit: 100, sort: 'fullName' });
   const updateOne = useUpdateRepo();
   const updateMany = useUpdateRepos();
@@ -820,10 +843,10 @@ function RepositoriesSection({
   };
 
   return (
-    <section aria-labelledby="repos-title" className="rounded-md border bg-card">
+    <section aria-labelledby={titleId} className="rounded-md border bg-card">
       <div className="flex flex-wrap items-center gap-2 border-b px-4 py-3">
-        <h2 id="repos-title" className="mr-auto text-base font-semibold">
-          Repositories
+        <h2 id={titleId} className="mr-auto text-base font-semibold">
+          <span className="sr-only">{PROVIDER_LABELS[provider]} </span>Repositories
         </h2>
         {repos.data ? (
           <span className="text-sm text-muted-foreground" data-testid="repos-included">

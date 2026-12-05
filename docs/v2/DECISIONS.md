@@ -838,3 +838,84 @@ v2.1 items stay there).
   redaction on, issue keys/projects are aliased. Prompts **v2** for resume / appraisal / promotion
   / impact narrative (`CORE_RULES_V2` explains GitLab and issue evidence); evals re-recorded plus a
   `gitlab-issue-tracker` persona (48 cases).
+
+### D-031 · P14 implementation choices (hardening) · APPLIED (P14)
+- **New dependencies:** pinned exact, all CommonJS (no `native-require.ts` entry needed). The API
+  Dockerfile installs production dependencies, so the runtime ones ship without image changes.
+
+  | Package | Version | Where | Why |
+  |---|---|---|---|
+  | `@sentry/node` | 11.23.0 | api (runtime), web (server) | Optional error tracking (OPS-13) |
+  | `@sentry/browser` | 11.23.0 | web (client, dynamically imported only when `NEXT_PUBLIC_SENTRY_DSN` is set) | Same |
+  | `@bull-board/api`, `@bull-board/express` | 9.14.0 | api | Queue dashboard |
+  | `prom-client` | 15.1.3 | api | `/api/ops/metrics` |
+  | `autocannon` | 9.0.0 | root dev | Load test |
+  | `lighthouse` | 13.7.0 | root dev | `npm run perf:lighthouse` |
+  | gitleaks | 8.30.1 | CI Docker image `zricethezav/gitleaks:v8.30.1` | Secret scan over the full history |
+
+  `npm audit fix` raised `cross-spawn` to 7.1.2 and `terser` to 5.51.4.
+  It also raised `typescript-eslint` from 8.72.1 to 8.74.0. Two new strict findings followed:
+  - Zod's deprecated `message` parameter became `error` in the shared schemas (same behaviour).
+  - `no-unsafe-class-instance-assignment` is off, with the reason in `eslint.config.mjs`. The remaining 19 moderate
+  `glob` advisories are dev-only and accepted (SECURITY_REPORT §4).
+- **CSP (SEC-08):**
+  - a per-request nonce set in `proxy.ts`, with `'strict-dynamic'` and no `'unsafe-eval'`;
+  - `style-src 'unsafe-inline'` stays, because Radix and Recharts set inline styles;
+  - static headers in `next.config.js`, with HSTS only in production over HTTPS.
+
+  Zod 4 runs with `z.config({ jitless: true })` in `instrumentation-client.ts`: its JIT probe
+  (`new Function`) would otherwise log a CSP violation on every page.
+- **Auth:**
+  - Account linking requires a provider-verified email and a verified local email, with no
+    `trustedProviders` (SEC-22).
+  - Legacy v0.1 users are verified by an operator with `legacy:verify-email` (SEC-16 policy).
+  - The JWT signing key rotates every 90 days with a 1-day grace period.
+  - The API refetches the JWKS for an unknown `kid` at most once per 30 s.
+- **Observability (OPS-13):**
+  - The W3C `traceparent` travels from the browser to the API to BullMQ jobs, and the trace id is
+    in every log line and error report (`X-Trace-Id` response header).
+  - Sentry is off unless `SENTRY_DSN` / `NEXT_PUBLIC_SENTRY_DSN` is set; `beforeSend` scrubs
+    request data and user fields.
+  - Prometheus metrics live at `/api/ops/metrics` behind `METRICS_TOKEN` (absent: 404).
+  - Bull Board lives at `/api/admin/queues` for `ADMIN_USER_IDS`. The browser cannot send the
+    Bearer token, so access is a two-step flow: a single-use ticket, then a 15-minute HttpOnly
+    cookie. The board is not mounted when the list is empty.
+  - No new log or metrics vendor; runbooks in `docs/runbooks/`.
+- **Operations:**
+  - Graceful shutdown: readiness turns 503 first, then workers drain within `SHUTDOWN_GRACE_MS`
+    (default 25 s), then the process exits.
+  - The daily retention job runs on a `maintenance` queue with the DATA_MODEL_V2 §6 windows
+    (`RETENTION_*`).
+  - `TRUST_PROXY_HOPS` (default 0) sets Express `trust proxy` (SEC-17).
+  - `DATABASE_POOL_MAX` defaults to 20, measured in PERF_REPORT.
+  - PDFs render on worker threads (DEBT-14).
+- **Webhooks:**
+  - Production requires `GITHUB_WEBHOOK_SECRET` once the GitHub App is configured, and ≥ 20
+    characters for every webhook secret that is set (SEC-18).
+  - Invalid signatures are capped per IP (`WEBHOOK_INVALID_SIGNATURES_PER_MINUTE`).
+  - Valid bursts coalesce per integration into one run plus one trailing run
+    (`WEBHOOK_SYNC_COOLDOWN_SECONDS`).
+  - Push events only touch already-synced repositories (SEC-21).
+  - One deployment-wide secret per GitLab, Jira and Linear stays: SEC-19 accepted, per-integration
+    secrets in v2.1.
+- **Quota race (SEC-23):** the quota check and generation create run in one transaction under
+  `pg_advisory_xact_lock(hashtext('quota:<group>:<userId>'))`.
+- **API contract additions** (backwards compatible):
+  - the first page of `GET /activity/feed` carries an exact `meta.total` (GAP-14);
+  - review evidence items carry `pullRequestId`, the reviewed PR's id (GAP-15).
+- **Accessibility:**
+  - Shared dialogs, sheets and alert dialogs return focus to their opener (`useReturnFocus`).
+  - Dropdown menus are non-modal by default.
+  - Below `md`, `scroll-padding-bottom` keeps focus clear of the bottom bar.
+  - Details in A11Y_REPORT.
+- **Product analytics:** v2.0 ships **none** and no third-party trackers. The PRD left the choice
+  to P14. Error tracking and aggregate ops metrics cover operations, and PRIVACY.md says so.
+  Revisit in v2.1, with consent, once there are real users.
+- **Performance gates:**
+  - The Lighthouse ≥ 90 gate is desktop, as the PRD row states. Mobile is reported but not gated
+    (PERF-08).
+  - JS budget per page load: 420 kB, or 580 kB on the chart pages (compressed, on the wire).
+    `perf:lighthouse` exits 1 over budget (PERF-05).
+- **Supply chain:** Dependabot covers npm (grouped, weekly), GitHub Actions and Docker. The
+  `secrets` CI job runs gitleaks over the full history; reviewed false positives are fingerprinted
+  in `.gitleaksignore`.

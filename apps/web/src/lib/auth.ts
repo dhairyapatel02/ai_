@@ -30,8 +30,12 @@ function createAuth() {
 
     account: {
       encryptOAuthTokens: true,
-      // Same verified email across GitHub/Google → one user; also links legacy v0.1 users.
-      accountLinking: { enabled: true, trustedProviders: ['github', 'google'] },
+      // Same email across GitHub/Google → one user, but only when the *provider* says the email
+      // is verified and the local user's email is verified too (SEC-22, P14): no
+      // `trustedProviders`, which would skip the provider-side check and let a GitHub account
+      // with an unverified primary email take over a Google-verified account. Legacy v0.1 users
+      // (unverified local emails) are linked by an operator: SEC-16 policy, README → Security.
+      accountLinking: { enabled: true, trustedProviders: [], requireLocalEmailVerified: true },
     },
     session: { expiresIn: 30 * DAY, updateAge: DAY },
     user: {
@@ -60,7 +64,13 @@ function createAuth() {
     plugins: [
       // Short-lived EdDSA API tokens verified by NestJS via /api/auth/jwks (ADR-0003).
       jwt({
-        jwks: { keyPairConfig: { alg: 'EdDSA', crv: 'Ed25519' } },
+        jwks: {
+          keyPairConfig: { alg: 'EdDSA', crv: 'Ed25519' },
+          // P14 (D-031): rotate the signing key every 90 days. Retired keys stay in the JWKS for a
+          // day (tokens live 15 minutes); the API refetches the JWKS on an unknown `kid`.
+          rotationInterval: 90 * 24 * 60 * 60,
+          gracePeriod: 24 * 60 * 60,
+        },
         jwt: {
           issuer: env.AUTH_JWT_ISSUER,
           audience: env.AUTH_JWT_AUDIENCE,

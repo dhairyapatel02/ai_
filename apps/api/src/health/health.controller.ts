@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { Public } from '../auth/auth.decorators';
 import { AppException } from '../common/app-exception';
 import { ApiDoc } from '../common/zod-validation';
+import { ShutdownState } from '../observability/shutdown';
 import { HealthService } from './health.service';
 
 const startedAt = Date.now();
@@ -12,9 +13,15 @@ const VERSION = process.env.npm_package_version ?? '2.0.0-dev';
 @Controller('health')
 @Public()
 export class HealthController {
-  constructor(private readonly healthService: HealthService) {}
+  constructor(
+    private readonly healthService: HealthService,
+    private readonly shutdown: ShutdownState,
+  ) {}
 
-  /** Readiness: 200 when Postgres and Redis respond, 503 otherwise (compose healthchecks). */
+  /**
+   * Readiness: 200 when Postgres and Redis respond, 503 otherwise (compose healthchecks) — and 503
+   * as soon as a graceful shutdown starts, so load balancers stop routing here first (P14).
+   */
   @Get()
   @ApiDoc({
     summary: 'Readiness (database + Redis)',
@@ -25,6 +32,11 @@ export class HealthController {
     }),
   })
   async check() {
+    if (this.shutdown.draining) {
+      throw new AppException('UPSTREAM_UNAVAILABLE', 'This instance is shutting down', {
+        status: 'draining',
+      });
+    }
     const report = await this.healthService.check();
     if (report.status !== 'ok') {
       throw new AppException('UPSTREAM_UNAVAILABLE', 'A dependency is unavailable', report);

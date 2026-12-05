@@ -141,7 +141,13 @@ test.describe('additional integrations (P13)', () => {
     const issues = page.getByRole('region', { name: 'Issues' });
     await expect(issues.getByText('Issues completed')).toBeVisible();
     await expect(page.getByTestId('issues-not-connected')).toHaveCount(0);
-    await expect(page.getByTestId('by-source')).toBeVisible();
+    // "By source" needs ≥ 2 providers in this month's rollups. Early in a month the seed has no
+    // GitLab/Jira/Linear activity in the current period, so it appears only once the debounced
+    // recompute (METRICS_DEBOUNCE_MS, 30 s, extended by each sync) has run: reload until it has.
+    await expect(async () => {
+      await open(page, '/kpis');
+      await expect(page.getByTestId('by-source')).toBeVisible({ timeout: 5_000 });
+    }).toPass({ timeout: 90_000, intervals: [5_000] });
 
     // Appraisal for this month (fake Anthropic): an issue is cited with a working chip.
     const month = new Date().toISOString().slice(0, 7);

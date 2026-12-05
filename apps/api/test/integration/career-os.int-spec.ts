@@ -347,12 +347,18 @@ describe('Achievements and goals (integration)', () => {
   });
 
   describe('goals', () => {
+    /** Goal progress reads the most recent complete month (UTC user): derive it from the clock. */
+    const lastMonth = (() => {
+      const now = new Date();
+      const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
+      return d.toISOString().slice(0, 7);
+    })();
     async function octoberActivity() {
       const gh = await f.integration(userId);
       for (let i = 0; i < 4; i++) {
         await f.pullRequest(userId, gh.id, {
-          createdAtRemote: new Date(`2026-10-0${i + 1}T09:00:00Z`),
-          mergedAt: new Date(`2026-10-0${i + 2}T09:00:00Z`),
+          createdAtRemote: new Date(`${lastMonth}-0${i + 1}T09:00:00Z`),
+          mergedAt: new Date(`${lastMonth}-0${i + 2}T09:00:00Z`),
         });
       }
     }
@@ -372,7 +378,7 @@ describe('Achievements and goals (integration)', () => {
         current: 4,
         target: 3,
         status: 'met',
-        evaluatedPeriod: expect.objectContaining({ spec: 'month:2026-10' }),
+        evaluatedPeriod: expect.objectContaining({ spec: `month:${lastMonth}` }),
       });
       const notMet = (
         await create({

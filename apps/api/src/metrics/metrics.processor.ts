@@ -2,6 +2,7 @@ import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
 import { Job } from 'bullmq';
 
+import { runJobInTrace } from '../observability/queue-trace';
 import { METRICS_JOBS, METRICS_QUEUE, type MetricsRecomputeJobData } from '../sync/sync.constants';
 import { MetricsRecomputeService } from './metrics-recompute.service';
 import { MetricsScheduler } from './metrics-scheduler.service';
@@ -21,7 +22,11 @@ export class MetricsProcessor extends WorkerHost {
     super();
   }
 
-  async process(job: Job<MetricsRecomputeJobData>): Promise<unknown> {
+  process(job: Job<MetricsRecomputeJobData>): Promise<unknown> {
+    return runJobInTrace(job, () => this.handle(job));
+  }
+
+  private async handle(job: Job<MetricsRecomputeJobData>): Promise<unknown> {
     switch (job.name) {
       case METRICS_JOBS.recompute:
         return this.recompute.handle(job.data);

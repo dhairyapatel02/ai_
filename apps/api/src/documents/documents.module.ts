@@ -4,6 +4,7 @@ import { AiCoreModule } from '../ai/ai.module';
 import { NotificationProducer } from '../email/notification-producer';
 import { EvidenceModule } from '../evidence/evidence.module';
 import { DocumentExportsService } from '../exports/document-exports.service';
+import { PdfRenderPool } from '../exports/pdf-render-pool';
 import { UsageModule } from '../usage/usage.module';
 import { AiUtilitiesController, ImpactHighlightsController } from './ai-actions.controller';
 import { DigestSummaryService } from './digest-summary.service';
@@ -38,6 +39,12 @@ export class AiGenerationModule {}
 @Module({
   imports: [AiGenerationModule],
   controllers: [DocumentsController, ImpactHighlightsController, AiUtilitiesController],
-  providers: [DocumentsService, DocumentStreamService, QuickActionsService, DocumentExportsService],
+  providers: [
+    DocumentsService,
+    DocumentStreamService,
+    QuickActionsService,
+    DocumentExportsService,
+    PdfRenderPool,
+  ],
 })
 export class DocumentsModule {}
