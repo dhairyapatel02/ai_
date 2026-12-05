@@ -11,7 +11,8 @@ import { Injectable, Logger } from '@nestjs/common';
 import { AppException } from '../common/app-exception';
 import { DocumentsService } from '../documents/documents.service';
 import { renderDocx } from './docx';
-import { pageSizeFor, renderPdf } from './pdf';
+import { pageSizeFor } from './pdf';
+import { PdfRenderPool } from './pdf-render-pool';
 
 export interface ExportFile {
   filename: string;
@@ -28,7 +29,10 @@ export interface ExportFile {
 export class DocumentExportsService {
   private readonly logger = new Logger(DocumentExportsService.name);
 
-  constructor(private readonly documents: DocumentsService) {}
+  constructor(
+    private readonly documents: DocumentsService,
+    private readonly pdf: PdfRenderPool,
+  ) {}
 
   async export(userId: string, id: string, query: ExportQuery): Promise<ExportFile> {
     const detail = await this.documents.get(userId, id, query.version);
@@ -70,7 +74,7 @@ export class DocumentExportsService {
           body = Buffer.from(toPlainText(ir), 'utf8');
           break;
         case 'pdf':
-          body = await renderPdf(ir, size);
+          body = await this.pdf.render(ir, size); // worker thread (DEBT-14)
           break;
         case 'docx':
           body = await renderDocx(ir, size);
