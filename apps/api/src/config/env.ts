@@ -80,6 +80,9 @@ export const envSchema = z
     DATABASE_URL: z
       .string({ error: 'DATABASE_URL is required (postgresql://user:pass@host:5432/db)' })
       .regex(/^postgres(ql)?:\/\//, 'DATABASE_URL must be a postgresql:// connection string'),
+    // Connections per process (pg Pool `max`). Feed and overview fan out up to ~14 parallel queries
+    // per request; size so (api + worker processes) × max stays below Postgres max_connections (P14).
+    DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(20),
     REDIS_URL: z
       .string({ error: 'REDIS_URL is required (redis://host:6379)' })
       .regex(/^rediss?:\/\//, 'REDIS_URL must be a redis:// or rediss:// URL'),
