@@ -6,6 +6,9 @@ import { expect, test } from '@playwright/test';
  */
 const WEB_URL = (process.env.SMOKE_WEB_URL ?? '').replace(/\/+$/, '');
 const API_URL = (process.env.SMOKE_API_URL ?? '').replace(/\/+$/, '');
+// The canonical web origin the API allows (CORS). Differs from SMOKE_WEB_URL when the release
+// workflow smoke-tests a staged Vercel deployment URL before promoting it to the domain.
+const WEB_ORIGIN = (process.env.SMOKE_WEB_ORIGIN ?? WEB_URL).replace(/\/+$/, '');
 const EXPECT_HTTPS = process.env.SMOKE_EXPECT_HTTPS !== 'false';
 const EXPECT_VERSION = process.env.SMOKE_EXPECT_VERSION;
 
@@ -24,9 +27,9 @@ test('API readiness: database and Redis are reachable', async ({ request }) => {
 });
 
 test('API rejects anonymous calls and allows the web origin (CORS)', async ({ request }) => {
-  const me = await request.get(`${API_URL}/me`, { headers: { origin: WEB_URL } });
+  const me = await request.get(`${API_URL}/me`, { headers: { origin: WEB_ORIGIN } });
   expect(me.status()).toBe(401);
-  expect(me.headers()['access-control-allow-origin']).toBe(WEB_URL);
+  expect(me.headers()['access-control-allow-origin']).toBe(WEB_ORIGIN);
   const other = await request.get(`${API_URL}/health`, {
     headers: { origin: 'https://evil.example' },
   });

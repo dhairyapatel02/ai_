@@ -41,6 +41,8 @@ jobs:
       - run: npm run format:check
       - name: Design tokens (WCAG contrast, app copy in sync with docs/v2/design)
         run: npm run check:tokens
+      - name: Generated docs in sync (privacy notice module, Render staging blueprint)
+        run: npm run check:docs-sync
       - run: npm run typecheck
       - run: npm test
       - name: Audit production dependencies (API + web)
@@ -142,12 +144,76 @@ jobs:
           path: playwright-report/
           retention-days: 7
 
+  e2e-browsers:
+    # P15 (UX-18 follow-up): the core journeys in Firefox and WebKit. The build container only has
+    # Chromium, so these browsers run here; the full suite stays on Chromium (e2e job).
+    name: Playwright ${{ matrix.browser }} (core journeys)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [firefox, webkit]
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: devimpact
+          POSTGRES_PASSWORD: devimpact_password
+          POSTGRES_DB: devimpact
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U devimpact" --health-interval 5s --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run db:deploy
+      - run: npm run db:seed
+      - name: Install Playwright ${{ matrix.browser }}
+        run: npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Core journeys (auth, shell, onboarding, documents + SSE, P14 journeys)
+        run: >-
+          npx playwright test --trace off --project=${{ matrix.browser }}
+          e2e/auth.spec.ts e2e/shell.spec.ts e2e/onboarding.spec.ts e2e/documents.spec.ts
+          e2e/journeys-p14.spec.ts
+        env:
+          CI: true
+          E2E_CROSS_BROWSER: '1'
+      - name: Upload Playwright results on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-${{ matrix.browser }}-results
+          path: |
+            test-results/
+            playwright-report/
+          retention-days: 7
+
   docker:
     name: Docker Compose stack
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+      # OPS-14: base images are pinned by digest; authenticated Docker Hub pulls (when the repository
+      # has DOCKERHUB_USERNAME / DOCKERHUB_TOKEN secrets) avoid anonymous 429 rate limits.
+      - name: Log in to Docker Hub (optional)
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        if: env.DOCKERHUB_USERNAME != ''
+        run: echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
       - name: Build images
         run: docker compose build
       - name: Start stack and wait for healthchecks
@@ -163,9 +229,77 @@ jobs:
           curl --fail --silent --show-error http://localhost:3000/api/auth/jwks | grep -q '"keys"'
           test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:4000/api/me)" = 401
           test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:3000/api/dev-login)" = 404
+      - name: Images run as non-root, without npm, migrations as a one-shot step (SEC-14)
+        run: |
+          test "$(docker compose exec -T api whoami)" = node
+          test "$(docker compose exec -T web whoami)" = node
+          ! docker compose exec -T api sh -c 'command -v npm'
+          test "$(docker compose ps -a migrate --format '{{.State}}')" = exited
+          test "$(curl --fail --silent http://localhost:4000/api/health/live | jq -r .data.version)" \
+            = "$(node -p "require('./apps/api/package.json').version")"
       - name: Logs on failure
         if: failure()
         run: docker compose ps && docker compose logs --no-color
       - name: Tear down
         if: always()
         run: docker compose down -v
+
+  docker-prod:
+    # P15: docker-compose.prod.yml from a clean checkout (Caddy without TLS on :8080, scratch
+    # secrets generated here), then the deployed-URL smoke suite against it.
+    name: Production Compose stack + smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - name: Log in to Docker Hub (optional, OPS-14)
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        if: env.DOCKERHUB_USERNAME != ''
+        run: echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
+      - name: Scratch production env (never real secrets)
+        run: |
+          umask 077
+          {
+            echo PUBLIC_SCHEME=http
+            echo APP_DOMAIN=localhost:8080
+            echo API_DOMAIN=api.localhost:8080
+            echo APP_SITE=http://localhost
+            echo API_SITE=http://api.localhost
+            echo HTTP_PORT=8080
+            echo HTTPS_PORT=8443
+            echo ACME_EMAIL=ci@example.com
+            echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)"
+            echo "REDIS_PASSWORD=$(openssl rand -hex 24)"
+            echo "BETTER_AUTH_SECRET=$(openssl rand -base64 32)"
+            echo "TOKEN_ENCRYPTION_KEYS=1:$(openssl rand -base64 32)"
+            echo TOKEN_ENCRYPTION_ACTIVE_KEY=1
+            echo "OAUTH_STATE_SECRET=$(openssl rand -base64 48)"
+            echo "UNSUBSCRIBE_TOKEN_SECRET=$(openssl rand -base64 48)"
+          } > .env
+      - name: Resolve api.localhost for Node clients
+        run: echo "127.0.0.1 api.localhost" | sudo tee -a /etc/hosts
+      - name: Build and start (migrate runs once, then api/worker/web, then Caddy)
+        run: docker compose -f docker-compose.prod.yml up -d --build --wait --wait-timeout 300
+      - run: npm ci
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Smoke suite against the stack
+        run: npx playwright test -c playwright.smoke.config.ts --trace off
+        env:
+          CI: true
+          SMOKE_WEB_URL: http://localhost:8080
+          SMOKE_API_URL: http://api.localhost:8080/api
+          SMOKE_EXPECT_HTTPS: 'false'
+          SMOKE_EXPECT_VERSION: '2.0.0'
+      - name: Logs on failure
+        if: failure()
+        run: docker compose -f docker-compose.prod.yml ps -a && docker compose -f docker-compose.prod.yml logs --no-color
+      - name: Tear down
+        if: always()
+        run: docker compose -f docker-compose.prod.yml down -v

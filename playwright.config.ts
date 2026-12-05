@@ -39,7 +39,17 @@ export default defineConfig({
     baseURL: WEB_URL,
     trace: 'off',
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  // Firefox and WebKit run in CI only (`e2e-browsers` job, P15/UX-18): the build container ships
+  // Chromium alone. E2E_CROSS_BROWSER=1 adds them; pick one with --project.
+  projects: [
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+    ...(process.env.E2E_CROSS_BROWSER
+      ? [
+          { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
+          { name: 'webkit', use: { ...devices['Desktop Safari'] } },
+        ]
+      : []),
+  ],
   webServer: [
     {
       command: 'npm run ai:mock --workspace=apps/api -- 4010',
