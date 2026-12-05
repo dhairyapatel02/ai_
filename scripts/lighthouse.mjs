@@ -11,6 +11,9 @@
  * - Chromium: LH_CHROME_PATH, else the pre-installed /opt/pw-browsers/chromium.
  * - A run Lighthouse itself reports as failed (e.g. NO_NAVSTART) is retried up to twice, then
  *   recorded as an error row so one flaky page does not stop the sweep.
+ * - JS budget (PERF-05): compressed script bytes on the wire per page load. Pages over budget are
+ *   listed and the script exits 1. Budgets were set in P14 at ~10 % above the measured size
+ *   (docs/v2/qa/PERF_REPORT.md): the chart pages load Recharts (~145 kB).
  */
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -41,6 +44,8 @@ const pages = [
 ];
 
 mkdirSync(out, { recursive: true });
+const JS_BUDGET_KB = { default: 420, dashboard: 580, impact: 580 };
+
 const rows = [];
 for (const [name, path, auth] of pages) {
   for (const formFactor of ['mobile', 'desktop']) {
@@ -92,8 +97,20 @@ for (const [name, path, auth] of pages) {
       tbtMs: ms('total-blocking-time'),
       cls: r.audits['cumulative-layout-shift']?.numericValue,
       consoleErrors: r.audits['errors-in-console']?.details?.items?.length ?? 0,
+      scriptKb: Math.round(
+        (r.audits['resource-summary']?.details?.items?.find((i) => i.resourceType === 'script')
+          ?.transferSize ?? 0) / 1024,
+      ),
     });
     console.log(JSON.stringify(rows.at(-1)));
   }
 }
 writeFileSync(join(out, 'summary.json'), JSON.stringify(rows, null, 2));
+
+const over = rows.filter((row) => row.scriptKb > (JS_BUDGET_KB[row.page] ?? JS_BUDGET_KB.default));
+for (const row of over) {
+  console.error(
+    `JS budget exceeded: ${row.page} (${row.formFactor}) ${row.scriptKb} kB > ${JS_BUDGET_KB[row.page] ?? JS_BUDGET_KB.default} kB`,
+  );
+}
+if (over.length > 0) process.exitCode = 1;

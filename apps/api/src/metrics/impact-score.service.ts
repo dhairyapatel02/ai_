@@ -4,7 +4,7 @@ import {
   localRangeToUtc,
   type ResolvedPeriod,
 } from '@devimpact/shared';
-import { Injectable, Optional } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { PeriodType, ScoreStatus, type Prisma } from '@prisma/client';
 
 import { MetricsDataVersion } from './data-version.service';
@@ -49,8 +49,10 @@ export function windowOfPeriod(period: ResolvedPeriod): MetricWindow {
 export class ImpactScoreService {
   constructor(
     private readonly repo: MetricsRepository,
-    // Optional so offline scripts (seed, recompute) can construct the service without Redis.
-    @Optional() private readonly dataVersion?: MetricsDataVersion,
+    // Optional so offline scripts (seed, recompute) can construct the service without Redis. No
+    // @Optional(): MetricsCoreModule always provides it, and parameter decorators break `tsx`
+    // scripts run from the repo root (no experimentalDecorators there; E2E helpers do that).
+    private readonly dataVersion?: MetricsDataVersion,
   ) {}
 
   async scoresFor(userId: string, periods: ResolvedPeriod[]): Promise<PeriodScore[]> {

@@ -1,5 +1,5 @@
 import { METRICS_VERSION, localDateOf, localRangeToUtc, todayIn } from '@devimpact/shared';
-import { Injectable, Logger, Optional } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 
 import { MetricsDataVersion } from './data-version.service';
 import { MetricsRepository } from './metrics.repository';
@@ -23,8 +23,10 @@ export class RollupService {
 
   constructor(
     private readonly repo: MetricsRepository,
-    // Optional so offline scripts (seed, recompute) can construct the service without Redis.
-    @Optional() private readonly dataVersion?: MetricsDataVersion,
+    // Optional so offline scripts (seed, recompute) can construct the service without Redis. No
+    // @Optional(): MetricsCoreModule always provides it, and parameter decorators break `tsx`
+    // scripts run from the repo root (no experimentalDecorators there; E2E helpers do that).
+    private readonly dataVersion?: MetricsDataVersion,
   ) {}
 
   async recompute(
