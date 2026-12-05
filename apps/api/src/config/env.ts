@@ -218,7 +218,7 @@ export const envSchema = z
     SENTRY_RELEASE: optionalString,
     // Bearer token (>= 24 chars) for `GET /api/ops/metrics` (Prometheus text). Unset = disabled (404).
     METRICS_TOKEN: optionalString.refine((v) => v === undefined || v.length >= 24, {
-      message: 'METRICS_TOKEN must be at least 24 characters',
+      error: 'METRICS_TOKEN must be at least 24 characters',
     }),
     // Better Auth user ids (comma-separated) allowed to open Bull Board at /api/admin/queues.
     ADMIN_USER_IDS: z

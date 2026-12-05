@@ -18,7 +18,7 @@ import { Id, LocalDate, PageQuery, Timestamp } from './common';
 // ── Periods (§3.4) ─────────────────────────────────────────────────────────────────────────
 
 export const PeriodSpec = z.string().max(40).regex(PERIOD_SPEC_PATTERN, {
-  message:
+  error:
     'Expected month:YYYY-MM | quarter:YYYY-Qn | half:YYYY-Hn | year:YYYY | custom:YYYY-MM-DD..YYYY-MM-DD',
 });
 
@@ -179,12 +179,12 @@ export const TimeseriesQuery = z
     to: LocalDate.optional(),
     interval: TimeseriesInterval.default('day'),
   })
-  .refine(rangeOrPeriod, { message: 'Use either `period` or `from`/`to`', path: ['period'] })
+  .refine(rangeOrPeriod, { error: 'Use either `period` or `from`/`to`', path: ['period'] })
   .refine((v) => (v.from === undefined) === (v.to === undefined), {
-    message: '`from` and `to` must be given together',
+    error: '`from` and `to` must be given together',
     path: ['from'],
   })
-  .refine(orderedRange, { message: '`from` must not be after `to`', path: ['from'] });
+  .refine(orderedRange, { error: '`from` must not be after `to`', path: ['from'] });
 export type TimeseriesQuery = z.infer<typeof TimeseriesQuery>;
 
 export const TimeseriesPoint = z.object({
@@ -205,7 +205,7 @@ export type TimeseriesResponse = z.infer<typeof TimeseriesResponse>;
 
 export const HeatmapQuery = z
   .strictObject({ from: LocalDate.optional(), to: LocalDate.optional() })
-  .refine(orderedRange, { message: '`from` must not be after `to`', path: ['from'] });
+  .refine(orderedRange, { error: '`from` must not be after `to`', path: ['from'] });
 export type HeatmapQuery = z.infer<typeof HeatmapQuery>;
 
 export const HeatmapDay = z.object({

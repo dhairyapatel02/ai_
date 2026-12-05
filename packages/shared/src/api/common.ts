@@ -58,7 +58,7 @@ export const ERROR_STATUS: Record<ErrorCode, number> = {
 };
 
 /** Resource ids are Prisma cuids (`c` + 24 chars). Malformed ids are rejected before any query. */
-export const Id = z.string().regex(/^c[0-9a-z]{20,31}$/, { message: 'Invalid id' });
+export const Id = z.string().regex(/^c[0-9a-z]{20,31}$/, { error: 'Invalid id' });
 export const LocalDate = z.iso.date();
 export const Timestamp = z.iso.datetime();
 export const Cursor = z

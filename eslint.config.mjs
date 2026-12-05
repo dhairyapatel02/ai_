@@ -47,6 +47,11 @@ export default tseslint.config(
     },
     plugins: { 'import-x': importX },
     rules: {
+      // typescript-eslint 8.74 (raised by `npm audit fix` in P14) added this to strictTypeChecked.
+      // It only flags framework option bags and requests typed as classes
+      // (`NestApplicationContextOptions`, Express `IncomingMessage`) and structural PrismaClient →
+      // PrismaService casts in scripts; none is a real instance mix-up.
+      '@typescript-eslint/no-unsafe-class-instance-assignment': 'off',
       'import-x/no-duplicates': 'error',
       'import-x/order': [
         'error',

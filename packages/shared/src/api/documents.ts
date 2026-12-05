@@ -394,7 +394,7 @@ export type AchievementStatementResponse = z.infer<typeof AchievementStatementRe
 export const UsageQuery = z.strictObject({
   month: z
     .string()
-    .regex(/^\d{4}-(0[1-9]|1[0-2])$/, { message: 'Expected YYYY-MM' })
+    .regex(/^\d{4}-(0[1-9]|1[0-2])$/, { error: 'Expected YYYY-MM' })
     .optional(),
 });
 export type UsageQuery = z.infer<typeof UsageQuery>;

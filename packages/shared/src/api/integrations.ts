@@ -80,7 +80,7 @@ export const GitHubCallbackInput = z
     errorDescription: z.string().max(500).optional(),
   })
   .refine((v) => v.code !== undefined || v.error !== undefined || v.setupAction === 'request', {
-    message: 'code is required',
+    error: 'code is required',
     path: ['code'],
   });
 export type GitHubCallbackInput = z.infer<typeof GitHubCallbackInput>;
@@ -114,7 +114,7 @@ export const SelfManagedBaseUrl = z
         return false;
       }
     },
-    { message: 'Use the instance origin, e.g. https://gitlab.example.com' },
+    { error: 'Use the instance origin, e.g. https://gitlab.example.com' },
   );
 
 /** `POST /integrations/:provider/connect`. `baseUrl` = self-managed GitLab (allow-listed). */
@@ -140,7 +140,7 @@ export const ProviderCallbackInput = z
     errorDescription: z.string().max(500).optional(),
   })
   .refine((v) => v.code !== undefined || v.error !== undefined, {
-    message: 'code is required',
+    error: 'code is required',
     path: ['code'],
   });
 export type ProviderCallbackInput = z.infer<typeof ProviderCallbackInput>;
