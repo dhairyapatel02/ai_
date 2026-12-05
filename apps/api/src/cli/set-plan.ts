@@ -11,9 +11,9 @@
  */
 import { Plan } from '@prisma/client';
 
-import { loadEnvFiles } from '../../src/config/load-env';
-import { limitsFor } from '../../src/entitlements/entitlements';
-import { createPrismaClient } from '../../src/prisma/create-client';
+import { loadEnvFiles } from '../config/load-env';
+import { limitsFor } from '../entitlements/entitlements';
+import { createPrismaClient } from '../prisma/create-client';
 
 loadEnvFiles();
 

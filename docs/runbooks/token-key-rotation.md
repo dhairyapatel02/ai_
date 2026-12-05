@@ -29,12 +29,15 @@ missing key (reported, never crashes).
    ```bash
    npm run tokens:reencrypt --workspace=apps/api
    ```
+   In production, run the compiled copy inside the API image, which already has the new env:
+   Render → `devimpact-worker` → Shell → `node dist/cli/reencrypt-tokens.js`; self-hosted →
+   `docker compose -f docker-compose.prod.yml run --rm --no-deps worker node dist/cli/reencrypt-tokens.js`.
    It prints counts only (never token values). Re-run until it reports **0 remaining on older
    keys**. A non-zero "failure(s)" means a ciphertext names a version missing from the list: find
    it before going on.
 4. **Remove the old key** from `TOKEN_ENCRYPTION_KEYS` and deploy again.
 5. **Backups:** dumps taken before step 3 still need the old key. Keep it in the secret manager
-   (not in the running env) until those backups expire (4 weeks with the default schedule).
+   (not in the running env) until those backups expire (the backup window in `docs/PRIVACY.md`).
 
 ## After a suspected leak
 

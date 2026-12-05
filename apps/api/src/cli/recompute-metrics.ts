@@ -1,19 +1,19 @@
 /**
  * Rebuilds daily metric snapshots and drops cached impact scores (P07 runbook):
  *
- *   npx tsx prisma/scripts/recompute-metrics.ts               # every user with activity
- *   npx tsx prisma/scripts/recompute-metrics.ts dev@acme.io   # one user (by email)
+ *   node dist/cli/recompute-metrics.js               # every user with activity
+ *   node dist/cli/recompute-metrics.js dev@acme.io   # one user (by email)
  *
  * Same code path as the `metrics.recompute` job, run synchronously without Redis. Safe to re-run
  * (idempotent). The nightly job also bootstraps users without snapshots, so this is only needed to
  * make data visible immediately after deploying P07.
  */
-import { loadEnvFiles } from '../../src/config/load-env';
-import { MetricsRepository } from '../../src/metrics/metrics.repository';
-import { RollupService } from '../../src/metrics/rollup.service';
-import { createPrismaClient } from '../../src/prisma/create-client';
+import { loadEnvFiles } from '../config/load-env';
+import { MetricsRepository } from '../metrics/metrics.repository';
+import { RollupService } from '../metrics/rollup.service';
+import { createPrismaClient } from '../prisma/create-client';
 
-import type { PrismaService } from '../../src/prisma/prisma.service';
+import type { PrismaService } from '../prisma/prisma.service';
 
 loadEnvFiles();
 
