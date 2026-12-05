@@ -115,15 +115,16 @@ export function IntegrationsView({
   const github = integrations.data?.find(
     (i) => i.provider === 'github' && i.status !== 'disconnected',
   );
-  // "More sources" sits below the GitHub repository list and sync history, whose heights are only
-  // known once they load: render it after them, so it is appended instead of pushed down (CLS
-  // 0.18 on a heavy account, P14). Same query keys as the sections, so no extra requests.
+  // The repository list and sync history only know their height once loaded: each section below
+  // them renders once they settle, so content is appended instead of pushed down (CLS 0.18 on a
+  // heavy account, P14). Same query keys as the sections: fetched here, in parallel, once.
   const repos = useRepos(
     { integrationId: github?.id, limit: 100, sort: 'fullName' },
     { enabled: github !== undefined },
   );
   const runs = useSyncRuns(github?.id);
-  const githubSettled = github === undefined || (!repos.isPending && !runs.isPending);
+  const reposSettled = github === undefined || !repos.isPending;
+  const githubSettled = reposSettled && (github === undefined || !runs.isPending);
   const errors =
     provider && provider in PROVIDER_LABELS && provider !== 'github'
       ? connectErrorsFor(PROVIDER_LABELS[provider as OAuthProviderWire])
@@ -156,7 +157,7 @@ export function IntegrationsView({
         <>
           <ConnectionCard integration={github} />
           <RepositoriesSection integrationId={github.id} manageUrl={github.manageUrl} />
-          <SyncHistory integrationId={github.id} />
+          {reposSettled ? <SyncHistory integrationId={github.id} /> : null}
         </>
       ) : (
         <ConnectCard />
