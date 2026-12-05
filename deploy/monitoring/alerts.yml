@@ -1,0 +1,73 @@
+# Prometheus alert rules for DevImpact v2.0 (P14 targets, P15 release).
+# Scrape GET https://<api-domain>/api/ops/metrics with `Authorization: Bearer $METRICS_TOKEN`
+# (deploy/monitoring/prometheus.example.yml). Thresholds are starting points: tune them after two
+# weeks of production traffic. Request latency, 5xx share, AI cost and error-tracker alerts come
+# from logs, the ai_usage table and Sentry, not from these metrics (docs/runbooks/README.md).
+# Route `severity: page` to the on-call pager and `severity: ticket` to the team queue
+# (docs/OPERATIONS.md → Alert routing).
+groups:
+  - name: devimpact-sync
+    rules:
+      - alert: DevImpactSyncSuccessRateLow
+        expr: |
+          sum(devimpact_sync_runs_24h{status="SUCCEEDED"})
+            / clamp_min(sum(devimpact_sync_runs_24h{status=~"SUCCEEDED|PARTIAL|FAILED"}), 1) < 0.99
+          and sum(devimpact_sync_runs_24h{status=~"SUCCEEDED|PARTIAL|FAILED"}) >= 20
+        for: 30m
+        labels:
+          severity: page
+        annotations:
+          summary: Sync success rate below 99 % over the last 24 h
+          runbook: docs/runbooks/sync-failures.md
+      - alert: DevImpactSyncBacklogGrowing
+        expr: deriv(devimpact_queue_jobs{queue="sync",state="waiting"}[15m]) > 0
+          and devimpact_queue_jobs{queue="sync",state="waiting"} > 10
+        for: 15m
+        labels:
+          severity: page
+        annotations:
+          summary: Sync queue backlog has grown for 15 minutes
+          runbook: docs/runbooks/sync-failures.md
+  - name: devimpact-queues
+    rules:
+      - alert: DevImpactQueueFailuresRising
+        expr: delta(devimpact_queue_jobs{state="failed"}[1h]) > 50
+        labels:
+          severity: ticket
+        annotations:
+          summary: 'More than 50 new failed jobs in the {{ $labels.queue }} queue in 1 h'
+          runbook: docs/runbooks/README.md
+      - alert: DevImpactMaintenanceJobFailed
+        expr: delta(devimpact_queue_jobs{queue="maintenance",state="failed"}[1h]) > 0
+        labels:
+          severity: ticket
+        annotations:
+          summary: A maintenance job (retention, purge, digest) failed
+          runbook: docs/runbooks/README.md
+  - name: devimpact-integrations
+    rules:
+      - alert: DevImpactReauthSpike
+        expr: delta(devimpact_integrations{status="NEEDS_REAUTH"}[1h]) > 20
+        labels:
+          severity: page
+        annotations:
+          summary: More than 20 integrations started needing reconnection within 1 h
+          runbook: docs/runbooks/token-revocation-spike.md
+  - name: devimpact-process
+    rules:
+      - alert: DevImpactMetricsEndpointDown
+        expr: up{job="devimpact-api"} == 0
+        for: 3m
+        labels:
+          severity: page
+        annotations:
+          summary: The API metrics endpoint cannot be scraped
+          runbook: docs/runbooks/README.md
+      - alert: DevImpactEventLoopLag
+        expr: devimpact_api_nodejs_eventloop_lag_p99_seconds > 0.2
+        for: 10m
+        labels:
+          severity: ticket
+        annotations:
+          summary: API event-loop lag p99 above 200 ms for 10 minutes
+          runbook: docs/runbooks/README.md

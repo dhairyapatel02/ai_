@@ -1,9 +1,11 @@
-# DevImpact privacy notice (draft)
+# DevImpact privacy notice
 
-> **Draft for legal review (P15).** Written in P14 from what the v2.0 code actually does. The
-> operator's legal name, contact address, hosting provider, email provider and data-processing
-> agreements are filled in at launch (P15). Where this draft and the code disagree, the code is
-> the bug: report it.
+> **Version 2.0.0 (December 2026).** Written from what the v2.0 code does and checked against it at
+> release. Items in **[square brackets]** are for the operator to complete with legal review
+> before launch: legal name, contact, backup window and the Anthropic data-retention terms. Where
+> this notice and the code disagree, the code is the bug: report it (`docs/SECURITY.md`).
+> Self-hosting operators publish their own notice; this one describes the reference deployment
+> (`docs/DEPLOYMENT.md`).
 
 DevImpact turns your engineering activity (pull requests, reviews, commits and issues) into
 metrics and written documents such as a résumé, an appraisal or a promotion case. This notice says
@@ -26,7 +28,7 @@ assigned**
 |---|---|
 | GitHub (read-only GitHub App; you choose the repositories on GitHub) | Repositories you contributed to (name, owner, URL, default branch); your pull requests (title, description, URL, labels, branches, state, timestamps, line counts); reviews **you** wrote (state, time, whether it had a comment, comment count — **not** the review text); your commits (SHA, message, branch, line counts) |
 | GitLab | The same for merge requests, your reviews and your commits |
-| Jira Cloud, Linear | Issues you created or were assigned (key, title, URL, labels, status, project, cycle, timestamps) |
+| Jira Cloud, Linear | Issues assigned to you (key, title, URL, labels, status, priority, story points or estimate, project, cycle, timestamps) — **not** descriptions or comments |
 
 We do **not** store other people's review comments, the descriptions of pull requests you only
 reviewed, source code or diffs. You can exclude any repository; excluded data stops counting in
@@ -59,18 +61,19 @@ to Anthropic's Claude API: titles and descriptions of your pull requests and iss
 messages, repository names, and your metrics for the period. With **"Redact private repository
 names in AI output"** on (Settings → Privacy & data), private repository names are replaced before
 anything is sent. Nothing is sent to Anthropic without a request from you, and excluded
-repositories are never sent. Anthropic processes these requests under its commercial API terms
-[link and data-retention specifics to be confirmed in legal review].
+repositories are never sent. Anthropic processes these requests under its commercial API terms and does not
+train models on them [link to the terms and the data-retention period in force at launch, confirmed
+in legal review].
 
 ## Where it goes (sub-processors)
 
 | Sub-processor | Purpose | Data |
 |---|---|---|
-| Hosting provider [P15] | Runs the app and database (encrypted at rest, encrypted backups) | Everything above |
+| Vercel Inc. (web app, US East) and Render Services, Inc. (API, background worker, PostgreSQL database and Redis, US East — Virginia) | Run the app and store the data, encrypted in transit and at rest, with encrypted backups | Everything above |
 | GitHub, GitLab, Atlassian (Jira), Linear | The sources **you** connect; we only read | Your OAuth tokens are used to call them |
 | Anthropic | AI document generation, on request | The evidence of that request |
-| Email provider [P15] | Sending digest and notification emails | Your email address and the email content |
-| Error tracking (Sentry-compatible) [optional, operator's choice] | Crash reports | Stack traces and the request route; scrubbed of tokens, emails, headers, bodies and query strings |
+| Resend (email delivery) | Sending digest and notification emails | Your email address and the email content |
+| Sentry (error tracking) | Crash reports | Stack traces and the request route; scrubbed of tokens, emails, headers, bodies and query strings |
 
 ## How long we keep it
 
@@ -84,7 +87,7 @@ repositories are never sent. Anthropic processes these requests under its commer
 | Document versions | The last 50 per document (+ the current one) |
 | AI usage records | 13 months |
 | Digest delivery records | 12 months |
-| Backups | 7 daily + 4 weekly: deleted data disappears from backups within 4 weeks |
+| Backups | Rolling, at most **[backup window, e.g. 30 days]**: deleted data disappears from backups when that window has passed |
 
 ## Your controls
 
@@ -93,7 +96,7 @@ repositories are never sent. Anthropic processes these requests under its commer
 | See everything we hold | Settings → Privacy & data → **Export** (`GET /api/me/export`, 3 per day) | A JSON file with every table above that holds your data; tokens are never included |
 | Stop counting a repository | Settings → Integrations → Repositories | Metrics recompute in about a minute; excluded data is never sent to the AI |
 | Disconnect a source | Settings → Integrations → Disconnect | Tokens are revoked (where the provider allows) and deleted; optionally all its activity is purged too |
-| Delete your account | Settings → Privacy & data → **Delete account** (`DELETE /api/me`, confirm with your email) | Tokens are revoked and every row is deleted at once; queued jobs and cached data are purged; backups age out within 4 weeks |
+| Delete your account | Settings → Privacy & data → **Delete account** (`DELETE /api/me`, confirm with your email) | Tokens are revoked and every row is deleted at once; queued jobs and cached data are purged; backups age out within the backup window |
 | Stop emails | The **Unsubscribe** link in any email (one click, no sign-in) or Settings → Notifications | Takes effect immediately |
 | Correct your data | Your sources are the record: fix it there and the next sync updates DevImpact; profile fields are editable in Settings | |
 
@@ -116,5 +119,9 @@ reports. Details: `docs/v2/qa/SECURITY_REPORT.md`.
 
 ## Contact
 
-[Operator name, address, privacy contact and response time for data requests — P15, legal
-review.]
+**[Operator legal name and postal address]** is the controller of the data described here.
+Privacy requests and questions: **[privacy contact email]**. We answer data requests within
+**[30 days]**. You can also complain to your local data-protection authority.
+
+Changes to this notice are listed in the repository's `CHANGELOG.md` and shown in the app at
+`/privacy`.

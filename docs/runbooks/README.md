@@ -2,7 +2,7 @@
 
 Operator procedures for DevImpact v2.0 (P14). Each runbook says how to **detect** the problem, how
 to **diagnose** it, what to **do**, and how to **verify** recovery. They assume the production
-topology in the README (web, API, worker, Postgres 16, Redis 7) and the P14 operations tooling:
+topology in `docs/DEPLOYMENT.md` (web, API, worker, Postgres 16, Redis 7) and the P14 operations tooling:
 
 | Tool | Where | Notes |
 |---|---|---|
@@ -52,5 +52,7 @@ hook (`instrumentation.ts`) uses the same `@sentry/node` SDK and the same scrubb
 | [db-restore.md](db-restore.md) | Data loss or corruption; restoring a backup (drilled in P14) |
 | [token-key-rotation.md](token-key-rotation.md) | Rotating `TOKEN_ENCRYPTION_KEYS` (scheduled or after a suspected leak) |
 
-Hosting-specific steps (backups schedule, alert routing, DNS) are P15 work; these runbooks name
-what to check, not a vendor console.
+Hosting-specific steps (backups, alert routing, DNS, rollback) are in
+[`docs/DEPLOYMENT.md`](../DEPLOYMENT.md) and [`docs/OPERATIONS.md`](../OPERATIONS.md); the alert
+rules above ship as Prometheus rules in
+[`deploy/monitoring/alerts.yml`](../../deploy/monitoring/alerts.yml).

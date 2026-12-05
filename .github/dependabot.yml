@@ -42,3 +42,13 @@ updates:
     labels: [dependencies]
     commit-message:
       prefix: chore(docker)
+
+  # P15: postgres / redis / caddy images pinned by digest in the compose files (OPS-14).
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    labels: [dependencies]
+    commit-message:
+      prefix: chore(docker)
