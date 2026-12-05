@@ -1,5 +1,6 @@
 import request from 'supertest';
 
+import { APP_VERSION } from '../../src/version';
 import { createTestApp, type TestApp } from '../utils/app';
 
 describe('Health endpoints (integration)', () => {
@@ -25,7 +26,8 @@ describe('Health endpoints (integration)', () => {
     const res = await request(t.app.getHttpServer()).get('/api/health/live').expect(200);
     expect(res.body.data).toMatchObject({
       status: 'ok',
-      version: expect.any(String),
+      // P15: the package version, also when the process is not started through npm.
+      version: APP_VERSION,
       uptimeSeconds: expect.any(Number),
     });
   });

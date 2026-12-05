@@ -1,6 +1,6 @@
 # ADR-0013: Hosting target — platform-neutral now, final choice in P15
 
-**Status:** Deferred to P15 — **user decision (2026-11-09): "Decide in P15"**; the constraints below are Accepted
+**Status:** Superseded by [ADR-0015](ADR-0015-hosting-vercel-render.md) (2026-12-05) — the constraints below stay Accepted and binding. Original status: deferred to P15, user decision (2026-11-09) "Decide in P15"
 **Date:** 2026-11-09
 **Deciders:** Project owner; Phase 03
 
@@ -32,4 +32,4 @@ must not lock in a vendor accidentally.
 - Harder: P15 must validate SSE, worker scaling and Redis features on the chosen platform.
 
 ## Action Items
-1. [ ] P15: ask the owner (USER DECISION in P15), record a superseding ADR, add platform configs.
+1. [x] P15: ask the owner (USER DECISION in P15), record a superseding ADR, add platform configs → ADR-0015.

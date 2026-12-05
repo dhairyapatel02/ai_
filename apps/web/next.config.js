@@ -17,6 +17,8 @@ const nextConfig = (phase) => ({
   // dev server from overwriting the production output.
   distDir: process.env.NEXT_DIST_DIR || '.next',
   transpilePackages: ['@devimpact/shared'],
+  // Shown in the sign-in footer and the account menu (P15); from apps/web/package.json.
+  env: { NEXT_PUBLIC_APP_VERSION: require('./package.json').version },
   // Next's dev MCP endpoint writes every browser/server log line to .next/dev/logs; with the
   // monorepo Turbopack root that write is picked up by the watcher and `next dev` reloads in a
   // loop (seen in P09 with a custom distDir and again in P10). The app doesn't use it.

@@ -5,10 +5,11 @@ import { Public } from '../auth/auth.decorators';
 import { AppException } from '../common/app-exception';
 import { ApiDoc } from '../common/zod-validation';
 import { ShutdownState } from '../observability/shutdown';
+import { APP_VERSION } from '../version';
 import { HealthService } from './health.service';
 
 const startedAt = Date.now();
-const VERSION = process.env.npm_package_version ?? '2.0.0-dev';
+const VERSION = APP_VERSION;
 
 @Controller('health')
 @Public()

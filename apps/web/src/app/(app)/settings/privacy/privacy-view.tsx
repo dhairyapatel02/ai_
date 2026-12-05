@@ -14,12 +14,14 @@ import { Button } from '@/components/ui/button';
 import { useDeleteAccount, useExportData } from '@/lib/api/career-hooks';
 import { errorMessage, isApiError } from '@/lib/api/errors';
 import { useMe, useRepos, useUpdateSettings } from '@/lib/api/hooks';
+import { PRIVACY_NOTICE_PATH } from '@/lib/app-info';
 import { signOut } from '@/lib/sign-out';
 
 /**
  * Settings → Privacy & data (S22, UJ-7): repositories counted (→ Integrations), redact private
  * repository names in AI output (F-76), export all data (`GET /me/export`, 3 a day — F-04) and
  * delete the account (alert dialog with the email typed to confirm — F-03; signed out after).
+ * P15: links the public privacy notice (/privacy).
  */
 export function PrivacyView() {
   const me = useMe();
@@ -70,6 +72,15 @@ function PrivacyContent({ me }: { me: MeDto }) {
   return (
     <div className="flex flex-col gap-4">
       <section className="rounded-md border bg-card" aria-label="Data used for insights">
+        <SettingRow
+          title="Privacy notice"
+          description="What DevImpact collects, why, where it goes and how long it is kept."
+          control={
+            <Button variant="secondary" size="sm" asChild>
+              <Link href={PRIVACY_NOTICE_PATH}>Read</Link>
+            </Button>
+          }
+        />
         <SettingRow
           title="Repositories counted"
           description={repoLine}

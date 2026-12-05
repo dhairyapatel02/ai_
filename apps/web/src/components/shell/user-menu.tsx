@@ -1,18 +1,20 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
-import { CircleGauge, Keyboard, LogOut, User } from 'lucide-react';
+import { CircleGauge, Keyboard, LogOut, ShieldCheck, User } from 'lucide-react';
 import Link from 'next/link';
 
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useMe } from '@/lib/api/hooks';
+import { APP_VERSION, PRIVACY_NOTICE_PATH } from '@/lib/app-info';
 import { signOut } from '@/lib/sign-out';
 import { cn } from '@/lib/utils';
 
@@ -33,7 +35,10 @@ const PLAN_LABEL: Record<string, string> = {
   enterprise: 'Enterprise plan',
 };
 
-/** Account button (sidebar footer): Profile, Plan & usage, Keyboard shortcuts, Sign out. */
+/**
+ * Account button (sidebar footer): Profile, Plan & usage, Keyboard shortcuts, Privacy notice,
+ * Sign out, and the app version (P15).
+ */
 export function UserMenu({ collapsed = false }: { collapsed?: boolean }) {
   const me = useMe();
   const queryClient = useQueryClient();
@@ -86,6 +91,12 @@ export function UserMenu({ collapsed = false }: { collapsed?: boolean }) {
           Keyboard shortcuts
           <DropdownMenuShortcut>?</DropdownMenuShortcut>
         </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link href={PRIVACY_NOTICE_PATH}>
+            <ShieldCheck aria-hidden="true" />
+            Privacy notice
+          </Link>
+        </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem
           onSelect={() => {
@@ -95,6 +106,10 @@ export function UserMenu({ collapsed = false }: { collapsed?: boolean }) {
           <LogOut aria-hidden="true" />
           Sign out
         </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuLabel className="text-caption font-normal text-subtle-foreground">
+          DevImpact v{APP_VERSION}
+        </DropdownMenuLabel>
       </DropdownMenuContent>
     </DropdownMenu>
   );

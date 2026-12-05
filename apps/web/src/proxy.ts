@@ -12,8 +12,9 @@ import { buildContentSecurityPolicy, createNonce } from '@/lib/security-headers'
  * request's `Content-Security-Policy` header and applies it to its scripts; the root layout passes
  * `x-nonce` to next-themes' inline script.
  */
-// `/unsubscribe` works from an email link without signing in (S24, F-63).
-const PUBLIC_PATHS = ['/sign-in', '/unsubscribe'];
+// `/unsubscribe` works from an email link without signing in (S24, F-63); `/privacy` is the public
+// privacy notice (P15).
+const PUBLIC_PATHS = ['/sign-in', '/unsubscribe', '/privacy'];
 
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;

@@ -26,6 +26,8 @@ const API_URL = process.env.E2E_API_URL ?? 'http://localhost:4000/api';
 
 export default defineConfig({
   testDir: './e2e',
+  // Deployed-URL smoke tests have their own config (playwright.smoke.config.ts, release workflow).
+  testIgnore: ['smoke/**'],
   fullyParallel: false,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
