@@ -96,6 +96,7 @@ functional defect.
 | The `@Optional()` parameter decorator (added for PERF-06) broke `tsx` scripts run from the repo root. The E2E delete-account helper failed: "Parameter decorators only work when experimental decorators are enabled" | Full E2E run | Decorator removed; the provider is always registered |
 | The P13 connect journey asserted "By source" once, right after syncing. In the first days of a month the seed has no GitLab/Jira/Linear activity in the current period, so the section appears only after the 30 s debounced recompute | Full E2E run (calendar-dependent) | Test reloads until the recompute lands (≤ 90 s) |
 | UJ-8 selector matched both the sidebar sync status and the top-bar chip | New spec | Select by test id |
+| After the switch to non-modal menus (UX-17), a menu reopened during its exit animation was dismissed by its own closing layer. The trigger press counted as an "outside" interaction. Seen as Export → Download, then Export again right away | CI E2E on the PR (`documents.spec.ts`, 2 of 3 local runs) | Presses on, and focus moving to, a menu's own trigger are never "outside"; 4/4 repeats and the documents, a11y and shell specs pass |
 
 Security defects (SEC-20…23) are in SECURITY_REPORT §1.
 

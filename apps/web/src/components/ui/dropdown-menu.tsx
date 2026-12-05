@@ -30,16 +30,43 @@ function DropdownMenuTrigger({
   return <DropdownMenuPrimitive.Trigger data-slot="dropdown-menu-trigger" {...props} />;
 }
 
+/**
+ * Non-modal menus: the content stays mounted while its exit animation runs. If the trigger is
+ * pressed again in that window, the menu reopens on the same layer, and the layer then treats
+ * that press (or the focus it moves) as an outside interaction and dismisses the menu it just
+ * reopened (P14: Export → Download, then Export again). The trigger already toggles the menu
+ * itself, so interactions with this menu's own trigger never count as "outside".
+ */
+function isOwnTrigger(content: HTMLElement | null, event: Event): boolean {
+  const triggerId = content?.getAttribute('aria-labelledby');
+  const trigger = triggerId ? document.getElementById(triggerId) : null;
+  const original = (event as CustomEvent<{ originalEvent?: Event }>).detail?.originalEvent;
+  const target = original?.target ?? event.target;
+  return Boolean(trigger && target instanceof Node && trigger.contains(target));
+}
+
 function DropdownMenuContent({
   className,
   sideOffset = 4,
+  onPointerDownOutside,
+  onFocusOutside,
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Content>) {
+  const contentRef = React.useRef<HTMLDivElement>(null);
   return (
     <DropdownMenuPrimitive.Portal>
       <DropdownMenuPrimitive.Content
+        ref={contentRef}
         data-slot="dropdown-menu-content"
         sideOffset={sideOffset}
+        onPointerDownOutside={(event) => {
+          onPointerDownOutside?.(event);
+          if (isOwnTrigger(contentRef.current, event)) event.preventDefault();
+        }}
+        onFocusOutside={(event) => {
+          onFocusOutside?.(event);
+          if (isOwnTrigger(contentRef.current, event)) event.preventDefault();
+        }}
         className={cn(
           'z-50 max-h-(--radix-dropdown-menu-content-available-height) min-w-[8rem] origin-(--radix-dropdown-menu-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95',
           className,
