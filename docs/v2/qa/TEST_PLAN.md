@@ -74,7 +74,7 @@ applicable. Each screen's Loading / Empty / Partial / Error / Success rows come 
 | S19 Integrations | C | C (no integration) | C (partial run, inaccessible repo) | C | E, A |
 | S20–S23 Settings (profile, notifications, privacy, plan) | C (`settings-p12.test.tsx`) | C | C | C | E, A |
 | S24 Unsubscribe | — | — | — | C (invalid/expired token) | E, A |
-| S25 404 / 500 | — | — | — | E (404 in shell); 500 boundary checked manually (no automated test, QA_REPORT) | — |
+| S25 404 / 500 | — | — | — | E (404 in shell), C (route and root 500 boundaries, `error-boundaries.test.tsx`) | — |
 
 Dark theme and 390 px are covered by the axe loops (each P10–P13 page in light and dark at both
 widths) plus the P14 dialog sweep (A11Y_REPORT).
