@@ -6,7 +6,13 @@ import { describe, expect, it } from 'vitest';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from './dialog';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from './sheet';
 
-function StateDialog({ kind }: { kind: 'dialog' | 'sheet' }) {
+function StateDialog({
+  kind,
+  autoFocus = false,
+}: {
+  kind: 'dialog' | 'sheet';
+  autoFocus?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -23,7 +29,8 @@ function StateDialog({ kind }: { kind: 'dialog' | 'sheet' }) {
           <DialogContent>
             <DialogTitle>Title</DialogTitle>
             <DialogDescription>Body</DialogDescription>
-            <input aria-label="Field" />
+            {/* autoFocus reproduces RenameDialog: Radix then skips onOpenAutoFocus. */}
+            <input aria-label="Field" autoFocus={autoFocus} />
           </DialogContent>
         </Dialog>
       ) : (
@@ -40,11 +47,15 @@ function StateDialog({ kind }: { kind: 'dialog' | 'sheet' }) {
 }
 
 describe('dialog focus return (WCAG 2.4.3, P14)', () => {
-  it.each(['dialog', 'sheet'] as const)(
+  it.each([
+    ['dialog', false],
+    ['sheet', false],
+    ['dialog with an autoFocus field', true],
+  ] as const)(
     '%s opened from state gives focus back to the opener on Escape',
-    async (kind) => {
+    async (label, autoFocus) => {
       const user = userEvent.setup();
-      render(<StateDialog kind={kind} />);
+      render(<StateDialog kind={label === 'sheet' ? 'sheet' : 'dialog'} autoFocus={autoFocus} />);
       const opener = screen.getByRole('button', { name: 'Open' });
       await user.click(opener);
       await waitFor(() => {

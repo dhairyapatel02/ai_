@@ -39,14 +39,14 @@ function AlertDialogOverlay({
 
 function AlertDialogContent({
   className,
+  children,
   size = 'default',
-  onOpenAutoFocus,
   onCloseAutoFocus,
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Content> & {
   size?: 'default' | 'sm';
 }) {
-  const returnFocus = useReturnFocus(onOpenAutoFocus, onCloseAutoFocus);
+  const returnFocus = useReturnFocus(onCloseAutoFocus);
   return (
     <AlertDialogPortal>
       <AlertDialogOverlay />
@@ -58,8 +58,11 @@ function AlertDialogContent({
           className,
         )}
         {...props}
-        {...returnFocus}
-      />
+        onCloseAutoFocus={returnFocus.onCloseAutoFocus}
+      >
+        {returnFocus.capture}
+        {children}
+      </AlertDialogPrimitive.Content>
     </AlertDialogPortal>
   );
 }

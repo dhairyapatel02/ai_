@@ -6,8 +6,16 @@ import * as React from 'react';
 
 import { cn } from '@/lib/utils';
 
-function DropdownMenu({ ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Root>) {
-  return <DropdownMenuPrimitive.Root data-slot="dropdown-menu" {...props} />;
+/**
+ * Non-modal by default (P14 a11y): a modal Radix menu sets aria-hidden on the rest of the page
+ * while its controls stay focusable (axe aria-hidden-focus, serious). Non-modal follows the
+ * WAI-ARIA menu button pattern: Escape returns focus to the trigger, Tab closes the menu.
+ */
+function DropdownMenu({
+  modal = false,
+  ...props
+}: React.ComponentProps<typeof DropdownMenuPrimitive.Root>) {
+  return <DropdownMenuPrimitive.Root data-slot="dropdown-menu" modal={modal} {...props} />;
 }
 
 function DropdownMenuPortal({

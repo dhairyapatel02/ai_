@@ -58,7 +58,9 @@ test.describe('PRD must journeys (P14)', () => {
     if (!github) throw new Error('No seeded GitHub integration');
 
     await open(page, '/dashboard');
-    await expect(page.getByRole('link', { name: /Sync status: Needs reconnection/ })).toBeVisible();
+    await expect(page.getByTestId('sync-status-sidebar')).toHaveAccessibleName(
+      /Sync status: Needs reconnection/,
+    );
     await expect(page.getByText('GitHub needs to be reconnected')).toBeVisible();
 
     await open(page, '/settings/integrations');
@@ -107,8 +109,8 @@ test.describe('PRD must journeys (P14)', () => {
     await expect(page.getByText('GitHub connected')).toBeVisible();
 
     await open(page, '/dashboard');
-    await expect(page.getByRole('link', { name: /Sync status:/ })).not.toContainText(
-      'Needs reconnection',
+    await expect(page.getByTestId('sync-status-sidebar')).not.toHaveAccessibleName(
+      /Needs reconnection/,
     );
     await expect(page.getByText('GitHub needs to be reconnected')).toHaveCount(0);
   });
