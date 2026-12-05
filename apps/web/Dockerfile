@@ -1,7 +1,11 @@
 # syntax=docker/dockerfile:1
 # Web image (Next.js standalone server). Build from the repo root:  docker build -f apps/web/Dockerfile .
-# Override NODE_IMAGE to use a registry mirror (e.g. mirror.gcr.io/library/node:22-alpine, OPS-14).
-ARG NODE_IMAGE=node:22-alpine
+# Self-hosting / Compose only: on the managed setup Vercel builds the web app itself (ADR-0015).
+#
+# Base image pinned by version and digest (OPS-14); Dependabot (docker ecosystem) bumps both.
+# Override NODE_IMAGE to build from a registry mirror, e.g.
+#   --build-arg NODE_IMAGE=mirror.gcr.io/library/node:22.23.5-alpine
+ARG NODE_IMAGE=node:22.23.5-alpine@sha256:4e5e4d771c83a7427bf92fa7706b43a3bb0e0374ff2583319a4af2e46e05e694
 
 FROM ${NODE_IMAGE} AS build
 WORKDIR /app
@@ -31,6 +35,10 @@ ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL \
 RUN npm run build --workspace=apps/web
 
 FROM ${NODE_IMAGE} AS production
+# The runtime never calls npm, npx, yarn or corepack: drop them (smaller image, fewer CVEs; SEC-14).
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+      /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /opt/yarn-* \
+      /usr/local/bin/yarn /usr/local/bin/yarnpkg
 WORKDIR /app
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
@@ -41,6 +49,10 @@ COPY --from=build /app/apps/web/.next/static ./apps/web/.next/static
 COPY --from=build /app/apps/web/public ./apps/web/public
 # Generated Prisma client (Prisma 7: pg driver adapter, no query-engine binary); not always picked up by file tracing.
 COPY --from=build /app/node_modules/.prisma ./node_modules/.prisma
+# Files stay root-owned and read-only for the `node` user that runs the server.
 USER node
 EXPOSE 3000
+# /api/health is the web app's own liveness route (no database call).
+HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=5 \
+  CMD ["wget", "-qO-", "http://127.0.0.1:3000/api/health"]
 CMD ["node", "apps/web/server.js"]
