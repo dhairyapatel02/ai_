@@ -1,6 +1,6 @@
 # Traceability Matrix
 
-*Phase 03 · 2026-11-09.* Maps every PRD feature to its methodology/ADR, data model, endpoints, UI
+*Phase 03 · 2026-11-09; issue statuses updated in P14 (2026-12-05).* Maps every PRD feature to its methodology/ADR, data model, endpoints, UI
 page and implementing phase(s), and maps every open `audit/ISSUES.md` row targeting P05 or later to
 a feature (or marks it won't-fix for v2.0). UI routes were confirmed by P04 in
 [`../design/IA.md`](../design/IA.md) (2026-11-09); `A-n` endpoints are P04 amendments in
@@ -89,7 +89,7 @@ Issues targeting only P02 are P02's responsibility and not repeated here. "WF" =
 | SEC-05 | 🟠 | F-10, ADR-0004 | P05 (flow), P06 | GitHub App read-only permissions — decided |
 | SEC-06 | 🟠 | ADR-0006 | P05 | cursor pagination, limit ≤ 100 |
 | SEC-07 | 🟠 | ADR-0006 (rate classes), F-06 | P05, P08 | ✅ P05 rate classes + P08 monthly quotas |
-| SEC-08 | 🟠 | ADR-0006 | P05, P14 (web CSP) | |
+| SEC-08 | 🟠 | ADR-0006 | P05, P14 (web CSP) | ✅ web CSP + security headers in P14 |
 | SEC-09 | 🟠 | ADR-0002, ADR-0003 | P02 (patch), P09 (major) | next-auth removed in P05 |
 | BUG-04 | 🟠 | ADR-0006 (Zod pipe + exception filter) | P05 | invalid query → 400, never 500 |
 | DATA-02 | 🟠 | F-20, KPI §3.7 | P07, P10 | ✅ fixed in P07 |
@@ -129,7 +129,7 @@ Issues targeting only P02 are P02's responsibility and not repeated here. "WF" =
 | DATA-08 | 🟡 | ADR-0007, DATA_MODEL | P06 | |
 | DATA-09 | 🟡 | ADR-0008 (recompute flow) | P07 | ✅ fixed in P07 |
 | DATA-10 | ⚪ | DATA_MODEL_V2 (designed in P03) | P06 (implement) | |
-| OPS-13 | 🟡 | ARCHITECTURE §11 | P14, P15 | |
+| OPS-13 | 🟡 | ARCHITECTURE §11 | P14, P15 | ✅ fixed in P14 (trace ids, metrics, Sentry opt-in); dashboards with the deploy → P15 |
 | AI-04 | 🟡 | ADR-0009 | P08 | ✅ fixed in P08 |
 | AI-05 | 🟡 | ADR-0009 | P08 | ✅ fixed in P08 |
 | AI-06 | 🟡 | F-45, ADR-0009 | P08 | ✅ fixed in P08 |
@@ -141,7 +141,7 @@ Issues targeting only P02 are P02's responsibility and not repeated here. "WF" =
 | PERF-02 | 🟡 | ADR-0007 | P06 | batched writes |
 | PERF-03 | 🟡 | ADR-0008 | P07, P10 | ✅ API fixed in P07; pages P10 |
 | PERF-04 | 🟡 | ADR-0010 | P09 | |
-| PERF-05 | ⚪ | ADR-0010 (RSC shells, code splitting) | P09 | added by P02 |
+| PERF-05 | ⚪ | ADR-0010 (RSC shells, code splitting) | P09 | added by P02; ✅ P14: JS budget in `perf:lighthouse` |
 | UX-06 | 🟡 | F-26, F-27 | P07, P10 | ✅ current UI fixed in P07; drawers P10 |
 | UX-07 | 🟡 | F-73 | P09 | |
 | UX-08 | 🟡 | F-73, F-75, F-44 | P09, P11 | ✅ P09 forms + P11 streaming progress |
@@ -154,7 +154,7 @@ Issues targeting only P02 are P02's responsibility and not repeated here. "WF" =
 | GAP-09 | 🟡 | ADR-0006, ADR-0010 | P02, P05, P09 | |
 | DEBT-06 | 🟡 | ADR-0010 | P09 | |
 | DEBT-07 | ⚪ | ADR-0002 | P02, P09 | |
-| DEBT-10 | ⚪ | ADR-0002 (end-state versions) | P05 (Prisma major with auth migrations), P06, P08 (SDK 1.x), P09 (Next/ESLint), P14 (TS 7 evaluation) | added by P02; P06 adopted Prisma 7.10.1 (D-022); P08 adopted `@anthropic-ai/sdk` 1.9.0 (D-024) |
+| DEBT-10 | ⚪ | ADR-0002 (end-state versions) | P05 (Prisma major with auth migrations), P06, P08 (SDK 1.x), P09 (Next/ESLint), P14 (TS 7 evaluation) | added by P02; P06 adopted Prisma 7.10.1 (D-022); P08 adopted `@anthropic-ai/sdk` 1.9.0 (D-024); ☑️ P14: NestJS 12 / TS 7 / ESLint 10 not adopted → v2.1 |
 | SEC-15 | ⚪ | ADR-0003 | P05, P09 | NextAuth route removed |
 | BUG-13 | ⚪ | F-20 (formatting helpers) | P10 | ✅ fixed in P10 |
 | OPS-15 | ⚪ | ADR-0009 | P08 | ✅ fixed in P08 |
@@ -162,36 +162,40 @@ Issues targeting only P02 are P02's responsibility and not repeated here. "WF" =
 | API-06 | ⚪ | ADR-0006 | P05 | `/health`, `/docs` |
 | UX-13 | ⚪ | F-15, F-16 | P10 | ✅ fixed in P10 |
 | GAP-10 | ⚪ | F-19 | P13 | ✅ fixed in P13 (D-029 amends D-018): live GitLab / Jira / Linear cards, sync, webhooks, issue metrics |
-| GAP-22 · GAP-23 · GAP-24 | 🟡/⚪ | F-19 | P14 / v2.1 | added by P13: GitLab MR sizes, Jira sprint/changelog/webhooks, cross-provider PR dedup |
-| SEC-19 · OPS-19 · DEBT-13 | ⚪/🟡 | F-19 | P14 | added by P13: shared webhook secrets, provider budgets, "GitHub" copy |
-| SEC-16 | 🟡 | F-01, ADR-0003 | P09, P14 | added by P05: legacy-user linking policy |
-| SEC-17 | ⚪ | ADR-0006 (rate classes), ADR-0013 | P15 | added by P05: `trust proxy` per host |
+| GAP-22 · GAP-23 · GAP-24 | 🟡/⚪ | F-19 | v2.1 | added by P13: GitLab MR sizes, Jira sprint/changelog/webhooks, cross-provider PR dedup · ☑️ GAP-22 accepted in P14 → v2.1 |
+| SEC-19 · OPS-19 · DEBT-15 | ⚪/🟡 | F-19 | P14 | added by P13: shared webhook secrets, provider budgets, "GitHub" copy · ✅ P14: OPS-19 budgets measured, DEBT-15 copy fixed; ☑️ SEC-19 accepted (mitigated) → v2.1 |
+| SEC-16 | 🟡 | F-01, ADR-0003 | P09, P14 | added by P05: legacy-user linking policy; ✅ P14: operator-verified policy, `legacy:verify-email` |
+| SEC-17 | ⚪ | ADR-0006 (rate classes), ADR-0013 | P15 | added by P05: `trust proxy` per host; ✅ fixed in P14 (`TRUST_PROXY_HOPS`) |
 | OPS-17 | 🟡 | ADR-0007 | P06 | added by P05: per-environment queue prefix |
-| DEBT-11 | ⚪ | ADR-0002, ADR-0011 | P09 | added by P05: vitest ≥ 5.1, drop `--omit=optional` |
-| SEC-18 | 🟡 | ADR-0004, ADR-0013 | P15 | added by P06: require webhook secret / App credentials in production env |
-| OPS-18 | 🟡 | DATA_MODEL §6, ARCHITECTURE §2 | P14 | added by P06: retention jobs for `sync_runs`, `webhook_deliveries` |
-| DATA-11 | ⚪ | F-15, F-16, DATA_MODEL §4 | P14 | added by P06: automatic `ERROR` / `SUSPENDED` integration status |
-| GAP-11 | ⚪ | F-15, API_CONTRACT §8 | P14 | added by P06: optional `GET /sync/stream` SSE (polling contract exists); P10 kept polling |
-| DEBT-12 | ⚪ | ADR-0002 | P09, P14 | added by P06: ESM `prisma-client` generator, drop root Prisma devDependencies |
-| DATA-12 | 🟡 | F-26, F-28, KPI §3.2 (revert rate) | P14 | added by P07: late reverts refresh the merge period’s cached score |
-| PERF-06 | ⚪ | ADR-0008, ARCHITECTURE_V2 §9 | P14 | added by P07: per-user data version against the score cache-write race |
-| AI-10 | 🟡 | F-40–F-42, ADR-0009 (model tier revisit) | P14 | added by P08: live eval + Opus/Sonnet comparison need a key |
-| AI-11 | ⚪ | ADR-0009 (prompt caching) | P14 | added by P08: verify cache reads live |
-| AI-12 | ⚪ | F-47 | P14 | added by P08: section regenerate costs a full generation (unchanged in P11) |
+| DEBT-11 | ⚪ | ADR-0002, ADR-0011 | P09 | added by P05: vitest ≥ 5.1, drop `--omit=optional`; ✅ fixed in P14 |
+| SEC-18 | 🟡 | ADR-0004, ADR-0013 | P15 | added by P06: require webhook secret / App credentials in production env; ✅ fixed in P14 |
+| OPS-18 | 🟡 | DATA_MODEL §6, ARCHITECTURE §2 | P14 | added by P06: retention jobs for `sync_runs`, `webhook_deliveries`; ✅ fixed in P14 (daily `maintenance` job) |
+| DATA-11 | ⚪ | F-15, F-16, DATA_MODEL §4 | P14 | added by P06: automatic `ERROR` / `SUSPENDED` integration status; ✅ fixed in P14 |
+| GAP-11 | ⚪ | F-15, API_CONTRACT §8 | P14 | added by P06: optional `GET /sync/stream` SSE (polling contract exists); P10 kept polling; ☑️ accepted in P14 → v2.1 (polling meets the UX) |
+| DEBT-12 | ⚪ | ADR-0002 | P09, P14 | added by P06: ESM `prisma-client` generator, drop root Prisma devDependencies; ☑️ accepted in P14 → v2.1 |
+| DATA-12 | 🟡 | F-26, F-28, KPI §3.2 (revert rate) | P14 | added by P07: late reverts refresh the merge period’s cached score; ✅ fixed in P14 |
+| PERF-06 | ⚪ | ADR-0008, ARCHITECTURE_V2 §9 | P14 | added by P07: per-user data version against the score cache-write race; ✅ fixed in P14 |
+| AI-10 | 🟡 | F-40–F-42, ADR-0009 (model tier revisit) | P14 | added by P08: live eval + Opus/Sonnet comparison need a key; → P15: needs `ANTHROPIC_API_KEY` in the environment |
+| AI-11 | ⚪ | ADR-0009 (prompt caching) | P14 | added by P08: verify cache reads live; ✅ fixed in P14 (prefixes ≥ 512 tokens); live hits checked with AI-10 |
+| AI-12 | ⚪ | F-47 | P14 | added by P08: section regenerate costs a full generation (unchanged in P11); ☑️ accepted in P14 → v2.1 |
 
-| GAP-12 | ⚪ | F-10 | P14 | added by P09: name the organization on the approval-pending screen |
+| GAP-12 | ⚪ | F-10 | P14 | added by P09: name the organization on the approval-pending screen; ☑️ accepted in P14 → v2.1 |
 | GAP-13 | ⚪ | F-72, IA §3.1 | P11 | ✅ fixed in P11: `GET /documents?status=pending,streaming` |
-| DEBT-13 | ⚪ | DESIGN_SYSTEM §11 | P14 | added by P09: re-sync vendored shadcn sources with the CLI |
-| GAP-14 | ⚪ | F-25 | P14 | added by P10: `total` for `/activity/feed` |
-| GAP-15 | ⚪ | F-27, F-25 | P14 | added by P10: PR id on review evidence items |
+| DEBT-13 | ⚪ | DESIGN_SYSTEM §11 | P14 | added by P09: re-sync vendored shadcn sources with the CLI; ☑️ accepted in P14 → v2.1 |
+| GAP-14 | ⚪ | F-25 | P14 | added by P10: `total` for `/activity/feed`; ✅ fixed in P14 (`meta.total`) |
+| GAP-15 | ⚪ | F-27, F-25 | P14 | added by P10: PR id on review evidence items; ✅ fixed in P14 (`pullRequestId`) |
 | GAP-16 | ⚪ | F-24, F-60, F-62 | P12 | ✅ fixed in P12: Next step rules 4 and 6 |
-| PERF-07 | ⚪ | ADR-0010 | P14 | added by P10: shared ESM `exports` map (web already bundles the ESM source) |
+| PERF-07 | ⚪ | ADR-0010 | P14 | added by P10: shared ESM `exports` map (web already bundles the ESM source); ☑️ accepted in P14 → v2.1 |
 | UX-14 | ⚪ | DESIGN_SYSTEM §5.1 | P11 | ✅ added + fixed in P11: tailwind-merge kept token font sizes |
-| GAP-17 | ⚪ | F-48 | P14 | added by P11: durable (server) soft delete for library Undo |
+| GAP-17 | ⚪ | F-48 | P14 | added by P11: durable (server) soft delete for library Undo; ☑️ accepted in P14 → v2.1 |
 | GAP-18 | ⚪ | F-43, F-45, F-60 | P12 | ✅ fixed in P12: achievements in evidence packs, RefResolver, chip links |
-| DEBT-14 | ⚪ | F-49, ADR-0012 | P14 | added by P11: render PDFs off the API event loop |
-| GAP-19 | ⚪ | F-41, F-62 | P14 | added by P12: goals in the appraisal prompt (new prompt version) |
+| DEBT-14 | ⚪ | F-49, ADR-0012 | P14 | added by P11: render PDFs off the API event loop; ✅ fixed in P14 (`pdf-render-pool`) |
+| GAP-19 | ⚪ | F-41, F-62 | P14 | added by P12: goals in the appraisal prompt (new prompt version); ☑️ accepted in P14 → v2.1 |
 | GAP-20 | ⚪ | F-60 | v2.1 | added by P12: "Evidence removed" needs denormalised evidence refs |
-| GAP-21 | ⚪ | F-63 | P14/P15 | added by P12: bounces, one-click unsubscribe POST, SPF/DKIM |
+| GAP-21 | ⚪ | F-63 | P14/P15 | added by P12: bounces, one-click unsubscribe POST, SPF/DKIM; 🟡 P14: one-click unsubscribe POST; bounces and SPF/DKIM → P15 |
+| SEC-20 · SEC-21 · SEC-22 · SEC-23 | 🟡/🟠 | F-01, F-19, F-40, ADR-0003, ADR-0004 | P14 | added + ✅ fixed in P14: header allow-list in logs, push webhooks scoped to synced repos, no trusted-provider linking, quota advisory lock ([SECURITY_REPORT](../qa/SECURITY_REPORT.md)) |
+| UX-15 · UX-16 · UX-17 | 🟡/⚪ | F-75 | P14 | added + ✅ fixed in P14: dialog focus return, focus under the bottom bar, axe moderate findings ([A11Y_REPORT](../qa/A11Y_REPORT.md)) |
+| UX-18 | ⚪ | F-75 | P15 | added by P14: real screen-reader pass (VoiceOver, NVDA) |
+| PERF-08 | 🟡 | ADR-0010, F-20 | v2.1 | added by P14: mobile Lighthouse 55–97 on a simulated low-end phone (desktop gate met, [PERF_REPORT](../qa/PERF_REPORT.md)) |
 
-Every open ISSUES row with a target of P05 or later is mapped above (GAP-10 was won't-fix for v2.0 until D-029; fixed in P13).
+Every open ISSUES row with a target of P05 or later is mapped above (GAP-10 was won't-fix for v2.0 until D-029; fixed in P13). After P14, 9 rows stay open, none 🔴/🟠: SEC-14, OPS-14, AI-10, GAP-21, UX-18 (P15) and GAP-20, GAP-23, GAP-24, PERF-08 (v2.1). ☑️ marks a row the P14 review accepted with a reason in ISSUES.md.

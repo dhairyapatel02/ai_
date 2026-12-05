@@ -44,12 +44,11 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - name: Audit production dependencies (API + web)
-        # --omit=optional: better-auth (web) declares vitest as an *optional* peer, so npm counts the
-        # dev-only test runner (and its picomatch advisory, unfixed in every version) as a production
-        # dependency. Tracked as DEBT-11.
+        # P14: --omit=optional is no longer needed (DEBT-11): the optional vitest peer of better-auth
+        # no longer carries an advisory, so optional dependencies are audited too.
         run: |
-          npm audit --omit=dev --omit=optional --workspace=apps/api --audit-level=high
-          npm audit --omit=dev --omit=optional --workspace=apps/web --audit-level=high
+          npm audit --omit=dev --workspace=apps/api --audit-level=high
+          npm audit --omit=dev --workspace=apps/web --audit-level=high
 
   secrets:
     name: Secret scan (gitleaks, full history)

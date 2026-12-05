@@ -20,7 +20,7 @@ Every phase session updates this file before opening its PR.
 | 11 | Frontend: AI Document Studio | ✅ Done | (this PR) | 2026-11-21 | Library, picker, 3 studios, streaming viewer/editor (structured fields), versions, citations, exports MD/TXT/PDF/DOCX (`@react-pdf/renderer` + `docx`), Documents nav spinner; axe-clean E2E |
 | 12 | Product Extensions | ✅ Done | (this PR) | 2026-11-25 | Achievements (+ evidence, `ACH-` citations), goals (engine progress), weekly digest + notification emails, unsubscribe, export, account deletion, plan & usage, entitlements; Could items → v2.1 |
 | 13 | Additional Integrations | ✅ Done | (this PR) | 2026-11-25 | Pulled into v2.0 before P14 (D-029 amends D-018): GitLab, Jira, Linear sync + webhooks, identity linking, issue metrics (`metrics@2.1.0`), JIRA-/LIN-/MR- citations, live S19 cards; axe-clean E2E |
-| 14 | Hardening | ⏳ Not started | | | |
+| 14 | Hardening | ✅ Done | (this PR) | 2026-12-05 | 0 open 🔴/🟠 (SEC-20…23 found + fixed); CSP, observability (trace ids, Sentry opt-in, Prometheus, Bull Board), retention, graceful shutdown; load p95 ≤ 128 ms at 50 RPS; Lighthouse desktop 97–100; axe 0 (all impacts); E2E for every Must journey; `docs/v2/qa/`, runbooks, PRIVACY draft |
 | 15 | Release v2.0.0 | ⏳ Not started | | | |
 
 Status values: ⏳ Not started · 🚧 In progress · ✅ Done · ⏸ Deferred · ⛔ Blocked
@@ -1717,9 +1717,9 @@ not rebuilt locally (as P05–P12); compose passes the new env.
 
 **Deferred items:** GitLab MR sizes (GAP-22) → P14 budget / v2.1; Jira sprint, changelog paging,
 dynamic webhooks (GAP-23) → v2.1; cross-provider PR dedup (GAP-24) → v2.1; per-integration
-webhook tokens (SEC-19), provider budgets (OPS-19), "GitHub" wording (DEBT-13) → P14.
+webhook tokens (SEC-19), provider budgets (OPS-19), "GitHub" wording (DEBT-13, renumbered DEBT-15 in P14) → P14.
 
-**New issues found:** GAP-22, GAP-23, GAP-24, SEC-19, OPS-19, DEBT-13. Fixed: GAP-10.
+**New issues found:** GAP-22, GAP-23, GAP-24, SEC-19, OPS-19, DEBT-13 (renumbered DEBT-15 in P14). Fixed: GAP-10.
 
 **Handoff notes for P14 / P15:**
 - *App registration:* README → "Additional integrations" (callback URLs
@@ -1753,3 +1753,167 @@ webhook tokens (SEC-19), provider budgets (OPS-19), "GitHub" wording (DEBT-13) �
   re-seed before rerunning (`npm run db:seed`). Screenshots:
   `SCREENSHOTS=1 npm run test:e2e -- e2e/screenshots-p13.spec.ts`.
 
+### Phase 14 — Hardening (2026-12-05)
+**Branch / PR:** `claude/vigilant-ritchie-u9ztkp` → `main` / PR "Phase 14: Hardening"
+(branched from `main` with P13 merged; D-029 put P13 in scope).
+
+**Summary:**
+- **Reports** in `docs/v2/qa/`: [TEST_PLAN](qa/TEST_PLAN.md), [QA_REPORT](qa/QA_REPORT.md),
+  [SECURITY_REPORT](qa/SECURITY_REPORT.md), [A11Y_REPORT](qa/A11Y_REPORT.md),
+  [PERF_REPORT](qa/PERF_REPORT.md). Also a [`docs/PRIVACY.md`](../PRIVACY.md) draft for legal
+  review, and five runbooks plus dashboard panels and alert rules in
+  [`docs/runbooks/`](../runbooks/README.md).
+- **Security:** whole-codebase review and targeted attack tests. Four new issues were found and
+  fixed:
+  - SEC-22 🟠: trusted-provider account linking skipped the email-verified check;
+  - SEC-20: the request logger wrote every header, webhook secrets included;
+  - SEC-21: GitHub push webhooks were matched by a forgeable author;
+  - SEC-23: an AI quota race, now serialised under an advisory lock.
+
+  Backlog items closed: SEC-08 (nonce CSP + security headers), SEC-16 (operator-verified legacy
+  linking, `legacy:verify-email`), SEC-17 (`TRUST_PROXY_HOPS`), SEC-18 (production webhook
+  secrets). Other hardening:
+  - webhook invalid-signature caps and burst coalescing;
+  - token refresh under a lock;
+  - compare-and-set key re-encryption, drilled;
+  - JWT/JWKS edge cases and 90-day signing-key rotation;
+  - 409 for concurrent connects;
+  - RFC 8058 one-click unsubscribe;
+  - hostile issue titles in the injection eval.
+
+  `npm audit --omit=dev`: 0. gitleaks 8.30.1 over the full history: clean after 3 reviewed
+  false positives. Dependabot and a CI `secrets` job were added.
+- **Observability and operations (OPS-13, OPS-18):**
+  - W3C trace ids from the browser through the API to jobs, with `X-Trace-Id`;
+  - opt-in, scrubbed Sentry for the API, worker, web server and browser;
+  - `/api/ops/metrics` (Prometheus, `METRICS_TOKEN`) and Bull Board at `/api/admin/queues`
+    (`ADMIN_USER_IDS`);
+  - draining readiness and graceful shutdown;
+  - a daily retention job on a `maintenance` queue;
+  - a configurable DB pool;
+  - PDFs on worker threads (DEBT-14).
+
+  Backup and restore were drilled on the heavy seed.
+- **Data and gaps fixed:**
+  - DATA-11: `ERROR`/`SUSPENDED` status;
+  - DATA-12: late reverts;
+  - PERF-06: the score cache-write race;
+  - GAP-14: the feed `meta.total`;
+  - GAP-15: review evidence `pullRequestId`;
+  - AI-11: cache prefixes;
+  - DEBT-15: "connected sources" copy;
+  - OPS-19: provider budgets measured;
+  - DEBT-11: production audit without `--omit=optional`;
+  - PERF-05: JS budget.
+
+  Ten 🟡/⚪ items were accepted with reasons (☑️ in ISSUES).
+- **Performance:**
+  - autocannon at 50 RPS on the heavy user: worst server p95 is 128 ms (feed), every other read
+    endpoint ≤ 29 ms;
+  - export of 6.3 MB in 402 ms with no event-loop stall;
+  - Lighthouse desktop 97–100 on 13 pages (demo and heavy); heavy dashboard LCP 896 ms and TTI
+    1.4 s;
+  - best practices 100 after the Zod `jitless` CSP fix;
+  - integrations CLS 0.184 → 0.
+- **Accessibility:**
+  - axe across 22 routes × light/dark × 1440/390, all impacts: 0;
+  - the keyboard pass found dialog focus loss (UX-15) and focus under the mobile bottom bar
+    (UX-16), both fixed;
+  - axe moderate findings fixed (UX-17);
+  - regressions in `e2e/a11y-p14.spec.ts`.
+- **Tests:** API unit **334**, shared **83**, web **277** (+ `return-focus`,
+  `error-boundaries`), integration **238** (+ `security-p14`, `provider-budgets`,
+  `token-rotation`, `retention`, `ops-p14`), Playwright **57**. New E2E: `journeys-p14.spec.ts`
+  (UJ-5, UJ-7, UJ-8) and `a11y-p14.spec.ts`. The P01/P05 API probes were re-run (78 probes,
+  0 × 500, every v1 🔴/🟠 behaviour closed).
+
+**Acceptance criteria:**
+- [x] Every PRD "Must" journey has an automated E2E test; the full suite is green locally (CI runs
+  on the PR).
+- [x] Zero open 🔴/🟠 in `audit/ISSUES.md`. 🟡/⚪ are fixed, accepted with a rationale (☑️), or
+  targeted at P15/v2.1.
+- [x] `npm audit --omit=dev`: no high/critical. Secret scan clean.
+- [x] Lighthouse ≥ 90 on all main pages (desktop, the PRD gate). Load test meets the targets.
+- [x] WCAG 2.2 AA: no outstanding A/AA failure found by automated and scripted checks. The real
+  screen-reader pass is UX-18 (P15).
+- [x] Errors from the API, worker and browser reach an error tracker: the real Sentry transports
+  sent to a local fake ingest, and the events arrived scrubbed (runbooks README). Dashboards and
+  alerts are documented. The real-DSN staging check is P15.
+- [x] Backup and restore tested once. Runbooks exist for sync failures, AI outage/quota, token
+  revocation spike, DB restore and key rotation.
+- [x] `npm run check` green (CI on the PR).
+
+**Deviations from the phase file:**
+- **Firefox and WebKit not run.** Only Chromium ships in the container and `playwright install`
+  is not allowed. Mobile is covered by 390 px emulation. → P15 (CI browser matrix).
+- **Screen reader:** proxy checks only (names, roles, headings, landmarks, live regions). A real
+  VoiceOver/NVDA pass is UX-18 (P15).
+- **Lighthouse ≥ 90 is the desktop gate,** as the PRD row states. Mobile scores 55–97 on a
+  simulated low-end phone. This is not a P14 regression (the pre-P14 build measured the same);
+  PERF-08 → v2.1.
+- **Live AI eval (AI-10)** needs `ANTHROPIC_API_KEY` in the environment. It was accepted for P15
+  at kickoff.
+- **No OpenTelemetry SDK:** trace ids in logs, jobs and error reports, the "at least" option in
+  task 13 (D-031).
+- **No product analytics** in v2.0 (D-031).
+- **In-app link to the privacy notice:** waits for the legal-reviewed notice to have a public URL
+  (P15). Settings → Privacy & data already holds export, deletion and the redaction toggle.
+- k6 was not used; autocannon was (pinned, D-031). The sync throughput test is the
+  provider-budget spec plus the P06/P13 sync integration specs.
+
+**Deferred items:**
+- → P15: SEC-14 (non-root images, `--omit=dev`, Next standalone), OPS-14, AI-10 (with AI-11
+  live cache hits), GAP-21 (bounces, SPF/DKIM), UX-18 (screen reader), the cross-browser run,
+  real-DSN Sentry, alert routing, the privacy-notice link.
+- → v2.1: GAP-20, GAP-22, GAP-23, GAP-24, PERF-08, SEC-19 (per-integration secrets), and the
+  ☑️ accepted items (AI-12, GAP-11, GAP-12, GAP-17, GAP-19, PERF-07, DEBT-10, DEBT-12, DEBT-13,
+  OPS-16).
+
+**New issues found:** SEC-20, SEC-21, SEC-22, SEC-23, UX-15, UX-16, UX-17 (all fixed); UX-18
+(P15); PERF-08 (v2.1). Renumbered: the P13 copy issue DEBT-13 → DEBT-15 (DEBT-13 was already the
+shadcn row). Counts: 🔴 10 · 🟠 35 · 🟡 64 · ⚪ 42 · total 151. 9 open, none 🔴/🟠.
+
+**Handoff notes for P15 — release-readiness summary:**
+- *Accepted risk (owner-visible, all ≤ 🟡):*
+  - SEC-19: one deployment-wide webhook secret per GitLab, Jira and Linear, mitigated by the
+    per-IP signature cap and coalescing;
+  - 19 moderate dev-only `glob` advisories;
+  - PERF-08: mobile Lighthouse on a low-end phone;
+  - the ☑️ rows above, each with a reason in ISSUES.md.
+- *Monitored* (panels and alert rules in `docs/runbooks/README.md`):
+  - sync success rate ≥ 99 % (`devimpact_sync_runs_24h`);
+  - queue backlog and failures (`devimpact_queue_jobs`);
+  - reconnect spikes (`devimpact_integrations`);
+  - provider rate-limit pauses;
+  - API p95 and 5xx from the request log;
+  - error tracker by release and `traceId`;
+  - AI tokens, cost and failure rate from `ai_usage`;
+  - health probes and the worker heartbeat.
+- *Must do in P15 before launch:*
+  1. Set every production secret from a secret manager. The boot fails on missing or example
+     values.
+  2. Set `TRUST_PROXY_HOPS`. Set `METRICS_TOKEN` and `ADMIN_USER_IDS` only where wanted.
+  3. Serve over HTTPS (HSTS).
+  4. Fix SEC-14 in the images.
+  5. Run the live AI eval (AI-10) and confirm prompt-cache hits.
+  6. Run Firefox/WebKit and real devices; do the VoiceOver/NVDA pass (UX-18).
+  7. Point Sentry at the real DSN and re-check the scrubbing on staging.
+  8. Set up backups and alert routing on the host; re-run the restore drill there.
+  9. Rotate the token key and the auth signing key once to prove the runbooks.
+  10. Get legal review of PRIVACY.md, fill the operator and sub-processor details, and link it
+      in the app.
+  11. Email domain SPF/DKIM and bounce handling (GAP-21).
+- *Open low-priority:* GAP-20, GAP-23, GAP-24 (v2.1), OPS-14.
+- *Commands:*
+  - `npm run perf:lighthouse` (needs `LH_COOKIE`; exits 1 over the JS budget);
+  - `npx tsx apps/api/test/perf/load-test.ts --rate 50 --duration 30`;
+  - `npx tsx apps/api/test/perf/data-ops.ts` (deletes the heavy user; re-seed after);
+  - `npm run db:seed:heavy`;
+  - `npm run tokens:reencrypt -w apps/api`;
+  - `npm run legacy:verify-email -w apps/api -- <email>`.
+
+  E2E reruns need `npm run db:seed` and a flush of the Redis `rl:*` keys first.
+- *New env* (README → Operations): `METRICS_TOKEN`, `ADMIN_USER_IDS`, `TRUST_PROXY_HOPS`,
+  `SHUTDOWN_GRACE_MS`, `RETENTION_*`, `WEBHOOK_INVALID_SIGNATURES_PER_MINUTE`,
+  `WEBHOOK_SYNC_COOLDOWN_SECONDS`, `SENTRY_DSN`/`_ENVIRONMENT`/`_RELEASE`,
+  `NEXT_PUBLIC_SENTRY_*`, `DATABASE_POOL_MAX`.

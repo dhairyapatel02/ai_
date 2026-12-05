@@ -366,3 +366,51 @@ raw-JSON documents (UX-03/04), no tests/lint/CI (DEBT-02/03).
 - **Tests:** fake GitLab/Atlassian/Linear (`test/utils/fake-providers.ts`, HTTP server
   `npm run providers:mock --workspace=apps/api`), per-provider integration tests, E2E with
   intercepted OAuth.
+
+### After Phase 14 (2026-12-05)
+- **Scope:** hardening only. No new product features. The reports are in `docs/v2/qa/` (TEST_PLAN,
+  QA_REPORT, SECURITY_REPORT, A11Y_REPORT, PERF_REPORT). Also `docs/PRIVACY.md` (a draft for
+  legal review) and `docs/runbooks/` (five runbooks plus dashboard panels and alert rules).
+- **Issues:** 0 open 🔴/🟠. 9 rows remain open:
+  - P15: SEC-14, OPS-14, AI-10, GAP-21, UX-18;
+  - v2.1: GAP-20, GAP-23, GAP-24, PERF-08.
+
+  ☑️ marks rows accepted with a reason. The P13 copy issue was renumbered DEBT-15.
+- **Security (D-031):**
+  - nonce CSP and security headers on the web, with Zod `jitless`;
+  - account linking needs a provider-verified **and** a locally verified email (SEC-22);
+  - legacy users are verified by an operator (`legacy:verify-email`);
+  - the logs keep an allow-list of request headers only (SEC-20);
+  - push webhooks touch only repositories that are already synced (SEC-21);
+  - the quota check runs under an advisory lock (SEC-23);
+  - production requires webhook secrets (SEC-18);
+  - `TRUST_PROXY_HOPS` (SEC-17);
+  - the JWT signing key rotates every 90 days;
+  - `tokens:reencrypt` is compare-and-set.
+- **Operations:**
+  - W3C trace ids run from the browser through the API to jobs (`X-Trace-Id`);
+  - opt-in, scrubbed Sentry (`SENTRY_*`, `NEXT_PUBLIC_SENTRY_*`);
+  - `/api/ops/metrics` (`METRICS_TOKEN`) and Bull Board at `/api/admin/queues` (`ADMIN_USER_IDS`);
+  - draining readiness and `SHUTDOWN_GRACE_MS`;
+  - a daily retention job on the `maintenance` queue (`RETENTION_*`);
+  - `DATABASE_POOL_MAX` (20);
+  - PDFs render on worker threads;
+  - webhook invalid-signature caps and burst coalescing (`WEBHOOK_*`).
+- **API additions:** the first page of `GET /activity/feed` carries an exact `meta.total`. Review
+  evidence items carry `pullRequestId`, the reviewed PR's id.
+- **UI conventions:**
+  - shared dialogs, sheets and alert dialogs return focus to their opener (`useReturnFocus`);
+  - dropdown menus are non-modal;
+  - below `md`, `scroll-padding-bottom` keeps focus clear of the bottom bar;
+  - multi-source copy says "connected sources", not "GitHub".
+- **Gates:**
+  - Lighthouse ≥ 90 on desktop (the measured result is 97–100); mobile is reported, not gated
+    (PERF-08);
+  - JS budget of 420 kB per page, 580 kB on chart pages (`npm run perf:lighthouse` exits 1 over
+    it);
+  - axe 0 serious/critical in the E2E loops and the dialog sweep;
+  - production `npm audit` with no high/critical;
+  - gitleaks in CI (`secrets` job).
+- **No product analytics** in v2.0 (D-031).
+- **Tests:** Playwright 57. The heavy seed is `npm run db:seed:heavy` (`heavy@devimpact.dev`,
+  12 months). The perf scripts are in `apps/api/test/perf/`.

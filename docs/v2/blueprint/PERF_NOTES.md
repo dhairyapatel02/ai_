@@ -86,3 +86,8 @@ only index added by P07 is the impact-score lookup index (migration P07-1).
 - P14: re-measure on production-like volumes (Postgres in a separate container/host, many users)
   and add `pg_stat_statements` dashboards; consider a per-user data version to close the
   cache-write race (PERF-06).
+
+  **Done in P14:** see [`../qa/PERF_REPORT.md`](../qa/PERF_REPORT.md). It has the load test at
+  50 RPS on the 12-month heavy seed (worst server p95 128 ms), the `pg_stat_statements` top
+  statements, pool sizing, provider request budgets, Lighthouse and the JS budget. PERF-06 is
+  fixed with a per-user metrics data version.
