@@ -83,6 +83,12 @@ describe('Weekly digest and notifications (integration)', () => {
       const auckland = await digestUser('Pacific/Auckland');
       const la = await digestUser('America/Los_Angeles');
       await digestUser('Europe/London', false); // opted out
+      // Digest day Wednesday: never "today" anywhere on a Sunday/Monday UTC, so not even read.
+      const wednesday = await digestUser('Europe/Berlin');
+      await t.prisma.userSettings.update({
+        where: { userId: wednesday.id },
+        data: { digestDayOfWeek: 3 },
+      });
       const scheduler = new DigestScheduler(
         queue as never,
         t.prisma,

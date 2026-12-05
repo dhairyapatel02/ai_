@@ -1,5 +1,5 @@
 import { lastCompleteWeekStart, weekLabel } from './digest-builder.service';
-import { digestDue, localHour } from './digest-scheduler.service';
+import { candidateWeekdays, digestDue, localHour } from './digest-scheduler.service';
 import { clean, esc, renderDigest, type DigestContent } from './digest-template';
 import { EmailSendError, MemoryEmailTransport, type EmailMessage } from './transports';
 import {
@@ -93,6 +93,30 @@ describe('digest schedule (fake clock, time zones, DST)', () => {
       weekStart: '2026-11-16',
     });
     expect(digestDue(la, { ...monday9, timezone: 'Pacific/Auckland' }).due).toBe(false); // Tuesday there
+  });
+
+  it('candidateWeekdays: the UTC weekday ±1 (every time zone), wrapping Sunday/Monday', () => {
+    expect(candidateWeekdays(new Date('2026-11-22T20:00:00Z'))).toEqual([6, 7, 1]); // Sunday UTC
+    expect(candidateWeekdays(new Date('2026-11-23T00:30:00Z'))).toEqual([7, 1, 2]); // Monday UTC
+    // Every zone's local weekday at any instant is among the candidates.
+    const zones = [
+      'Pacific/Kiritimati',
+      'Pacific/Auckland',
+      'Asia/Kolkata',
+      'UTC',
+      'America/Los_Angeles',
+      'Etc/GMT+12',
+    ];
+    for (let h = 0; h < 7 * 24; h += 1) {
+      const now = new Date(Date.UTC(2026, 10, 23, h));
+      for (const timezone of zones) {
+        for (let day = 1; day <= 7; day++) {
+          if (digestDue(now, { timezone, digestDayOfWeek: day, digestHourLocal: 0 }).due) {
+            expect(candidateWeekdays(now)).toContain(day);
+          }
+        }
+      }
+    }
   });
 
   it('is not due before the local hour, due from it on (same week), not due on other days', () => {

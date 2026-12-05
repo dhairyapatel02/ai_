@@ -44,6 +44,16 @@ export function digestDue(
 }
 
 /**
+ * ISO weekdays that can be "today" somewhere on Earth at `now` (UTC−12 … UTC+14 is at most one day
+ * from UTC), so the fan-out query only reads users whose digest day is one of them (index
+ * `user_settings (digest_enabled, digest_day_of_week)`, P14).
+ */
+export function candidateWeekdays(now: Date): number[] {
+  const utc = isoWeekday(now.toISOString().slice(0, 10));
+  return [utc - 1, utc, utc + 1].map((d) => ((d + 6) % 7) + 1);
+}
+
+/**
  * Hourly `email.digest-fanout` (BullMQ job scheduler, registered on worker boot like the sync and
  * metrics schedulers): enqueues `email.digest` for opted-in users whose local digest time has come
  * and who have no delivery for the week yet.
@@ -82,7 +92,7 @@ export class DigestScheduler implements OnApplicationBootstrap {
   async fanout(now = new Date()): Promise<{ checked: number; queued: number }> {
     // user-scope: the fan-out deliberately scans every user who opted in to the digest.
     const candidates = await this.prisma.userSettings.findMany({
-      where: { digestEnabled: true },
+      where: { digestEnabled: true, digestDayOfWeek: { in: candidateWeekdays(now) } },
       select: {
         userId: true,
         timezone: true,
@@ -91,18 +101,33 @@ export class DigestScheduler implements OnApplicationBootstrap {
         user: { select: { plan: true } },
       },
     });
+    const due = candidates.flatMap((s) => {
+      if (!limitsFor(s.user.plan).weeklyDigest) return [];
+      const d = digestDue(now, s);
+      return d.due ? [{ userId: s.userId, weekStart: d.weekStart }] : [];
+    });
+    // One query for the week's deliveries of every due user (no per-user lookup).
+    // user-scope: restricted to the due users' ids.
+    const deliveries = due.length
+      ? await this.prisma.digestDelivery.findMany({
+          where: {
+            userId: { in: due.map((d) => d.userId) },
+            weekStart: {
+              in: [...new Set(due.map((d) => d.weekStart))].map((w) => new Date(`${w}T00:00:00Z`)),
+            },
+          },
+          select: { userId: true, weekStart: true, status: true },
+        })
+      : [];
+    const done = new Set(
+      deliveries
+        .filter((d) => d.status !== 'FAILED')
+        .map((d) => `${d.userId}|${d.weekStart.toISOString().slice(0, 10)}`),
+    );
     let queued = 0;
-    for (const s of candidates) {
-      if (!limitsFor(s.user.plan).weeklyDigest) continue;
-      const { due, weekStart } = digestDue(now, s);
-      if (!due) continue;
-      const delivered = await this.prisma.digestDelivery.findUnique({
-        where: {
-          userId_weekStart: { userId: s.userId, weekStart: new Date(`${weekStart}T00:00:00Z`) },
-        },
-        select: { status: true },
-      });
-      if (delivered && delivered.status !== 'FAILED') continue;
+    for (const s of due) {
+      const { weekStart } = s;
+      if (done.has(`${s.userId}|${weekStart}`)) continue;
       await this.queue.add(
         EMAIL_JOBS.digest,
         { userId: s.userId, weekStart },
