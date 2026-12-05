@@ -8,6 +8,7 @@ name: devimpact
 # public: set real ones in `.env` before exposing this stack anywhere (README → Docker).
 x-api-env: &api-env
   DATABASE_URL: postgresql://devimpact:devimpact_password@postgres:5432/devimpact
+  DATABASE_POOL_MAX: ${DATABASE_POOL_MAX:-20}
   REDIS_URL: redis://redis:6379
   WEB_URL: ${WEB_URL:-http://localhost:3000}
   RUN_WORKER_IN_API: 'false'
