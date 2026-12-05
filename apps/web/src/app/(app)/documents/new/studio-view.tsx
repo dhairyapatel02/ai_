@@ -91,7 +91,7 @@ export function StudioView({ type }: { type: StudioDocumentType }) {
 
 function StudioSkeleton() {
   return (
-    <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px]" aria-busy="true">
+    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px]" aria-busy="true">
       <Skeleton className="h-96 rounded-md" />
       <Skeleton className="h-72 rounded-md" />
       <span className="sr-only" role="status">
@@ -232,7 +232,7 @@ function StudioForm({
             : undefined
         }
       />
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
         <section aria-label="Options" className="rounded-md border bg-card">
           <div className="flex flex-col gap-5 p-4 md:p-5">
             {/* Period */}
