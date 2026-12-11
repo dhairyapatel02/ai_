@@ -21,7 +21,7 @@ Every phase session updates this file before opening its PR.
 | 12 | Product Extensions | ✅ Done | (this PR) | 2026-11-25 | Achievements (+ evidence, `ACH-` citations), goals (engine progress), weekly digest + notification emails, unsubscribe, export, account deletion, plan & usage, entitlements; Could items → v2.1 |
 | 13 | Additional Integrations | ✅ Done | (this PR) | 2026-11-25 | Pulled into v2.0 before P14 (D-029 amends D-018): GitLab, Jira, Linear sync + webhooks, identity linking, issue metrics (`metrics@2.1.0`), JIRA-/LIN-/MR- citations, live S19 cards; axe-clean E2E |
 | 14 | Hardening | ✅ Done | (this PR) | 2026-12-05 | 0 open 🔴/🟠 (SEC-20…23 found + fixed); CSP, observability (trace ids, Sentry opt-in, Prometheus, Bull Board), retention, graceful shutdown; load p95 ≤ 128 ms at 50 RPS; Lighthouse desktop 97–100; axe 0 (all impacts); E2E for every Must journey; `docs/v2/qa/`, runbooks, PRIVACY draft |
-| 15 | Release v2.0.0 | ✅ Done | (this PR) | 2026-12-11 | Non-root images, prod compose + Caddy, Render/Vercel configs, release workflow (GHCR, digest deploys, staged promote), cross-browser CI, docs set, CHANGELOG, ROADMAP_V2_1; AI-10 and UX-18 manual pass accepted (owner) |
+| 15 | Release v2.0.0 | ✅ Done | #33 | 2026-12-11 | Non-root images, prod compose + Caddy, Render/Vercel configs, release workflow (GHCR, digest deploys, staged promote), cross-browser CI, docs set, CHANGELOG, ROADMAP_V2_1; AI-10 and UX-18 manual pass accepted (owner) |
 
 Status values: ⏳ Not started · 🚧 In progress · ✅ Done · ⏸ Deferred · ⛔ Blocked
 
@@ -1920,7 +1920,7 @@ shadcn row). Counts: 🔴 10 · 🟠 35 · 🟡 64 · ⚪ 42 · total 151. 9 ope
 
 ### Phase 15 — Release v2.0.0 (2026-12-11)
 **Branch / PR:** `claude/gifted-mendel-up0f1b` → `main` / PR "Phase 15: Release v2.0.0"
-(@@PR_LINK@@). Branched from `main` with P14 merged.
+([dhairyapatel02/ai_#33](https://github.com/dhairyapatel02/ai_/pull/33)). Branched from `main` with P14 merged.
 
 **User decisions (D-032):**
 - Hosting: Vercel for the web app; Render for the API, worker, Postgres and Key Value.
