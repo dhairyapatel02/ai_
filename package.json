@@ -37,24 +37,24 @@
     "check:docs-sync": "node scripts/sync-privacy-notice.mjs --check && node scripts/check-render-blueprints.mjs"
   },
   "devDependencies": {
-    "@axe-core/playwright": "4.14.0",
+    "@axe-core/playwright": "4.14.1",
     "@eslint/js": "^9.39.0",
-    "@next/eslint-plugin-next": "16.4.6",
-    "@playwright/test": "1.63.0",
+    "@next/eslint-plugin-next": "16.5.1",
+    "@playwright/test": "1.65.2",
     "@prisma/client": "7.10.1",
     "@types/node": "^22.20.0",
     "autocannon": "9.0.0",
     "eslint": "^9.39.0",
-    "eslint-config-prettier": "^10.1.0",
-    "eslint-plugin-import-x": "^4.18.0",
+    "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-import-x": "^4.19.0",
     "eslint-plugin-react-hooks": "^7.1.0",
     "globals": "^16.0.0",
     "lighthouse": "13.7.0",
-    "prettier": "^3.9.0",
+    "prettier": "^3.10.2",
     "prettier-plugin-tailwindcss": "^0.8.0",
     "prisma": "7.10.1",
     "typescript": "~5.9.3",
-    "typescript-eslint": "^8.72.0"
+    "typescript-eslint": "^8.75.0"
   },
   "engines": {
     "node": ">=22.0.0"
