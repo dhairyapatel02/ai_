@@ -107,7 +107,7 @@ export function SignInButtons({
           <p className="text-muted-foreground">
             No sign-in provider is configured. Set{' '}
             <span className="font-mono">GITHUB_SIGNIN_*</span> or{' '}
-            <span className="font-mono">GOOGLE_*</span> (see README).
+            <span className="font-mono">GOOGLE_*</span> (see docs/SETUP_OAUTH.md).
           </p>
         ) : null}
       </div>

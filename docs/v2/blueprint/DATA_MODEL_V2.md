@@ -783,7 +783,7 @@ model DigestDelivery {
 Existing databases created with `db push` mark it applied once
 (`prisma migrate resolve --applied 20261109075145_init`). Every later change is a forward
 migration owned by the phase below. Data steps that need application code (encryption) are
-TypeScript scripts in `apps/api/prisma/scripts/` run by the migration runbook, idempotent.
+TypeScript scripts (operator scripts in `apps/api/src/cli/` since P15) run by the migration runbook, idempotent.
 
 | Step | Phase | Migration | Schema change | Data step | Drops |
 |---|---|---|---|---|---|
@@ -796,7 +796,7 @@ TypeScript scripts in `apps/api/prisma/scripts/` run by the migration runbook, i
 | P07-1 | P07 | `metrics_v2` | Create `metric_snapshots`; rename v0.1 `impact_scores` → `impact_scores_legacy`; create new `impact_scores` | None — v0.1 scores were LLM-generated (AI-01) and are not migrated or displayed | `impact_scores_legacy` dropped in P15 |
 | P08-1 | P08 | `documents_v2` | `generated_documents` add `title`, `status`, `current_version`, `options`, `period_*`, `timezone`, `prompt_*`, `model`, `input_hash`, `evidence_refs`, `citation_coverage`, `error_code`, `source_impact_score_id`, `updated_at`; create `document_versions`, `ai_usage`; `DocumentType` enum: add new values, remove `KPI` (no rows ever) | Each v0.1 document → `DocumentVersion` v1 `{ legacy: true, raw: <content> }`, `status = READY`, `title = '<Type> (imported)'`, `options = { dateRange }`, `prompt_id = 'legacy'`, `prompt_version = 0`, `model = 'unknown'`, `input_hash = 'legacy:'||id` | `content`, `date_range` columns (after copy) |
 | P12-1 | P12 | `career_os` | Create `achievements`, `achievement_evidence` (+ CHECK constraint), `goals`, `goal_achievements`, `digest_deliveries`; add settings columns if not created in P05 | — | — |
-| P15-1 | P15 | `drop_legacy` | Drop `impact_scores_legacy`; drop enum value `OAUTH_APP` if no rows remain | — | legacy |
+| P15-1 | P15 | `drop_legacy` | Drop `impact_scores_legacy`. **P15 keeps the enum value `OAUTH_APP`** (D-032): upgraded v0.1 integrations keep it until they reconnect | — | legacy |
 
 **Rollback strategy.** Each migration is forward-only in production; before P05-3, P06-2 and
 P08-1 the runbook takes a `pg_dump` (P14 documents restore). Down-migrations are written for local

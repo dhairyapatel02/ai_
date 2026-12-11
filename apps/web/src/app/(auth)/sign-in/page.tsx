@@ -1,5 +1,8 @@
+import Link from 'next/link';
+
 import { Wordmark } from '@/components/brand';
 import { getServerEnv, isDevLoginEnabled } from '@/env';
+import { APP_VERSION, PRIVACY_NOTICE_PATH } from '@/lib/app-info';
 
 import { safeCallback } from './safe-callback';
 import { SignInButtons } from './sign-in-buttons';
@@ -24,7 +27,10 @@ export default async function SignInPage(props: {
   });
 
   return (
-    <main id="main" className="flex min-h-dvh items-center justify-center px-4 py-10">
+    <main
+      id="main"
+      className="flex min-h-dvh flex-col items-center justify-center gap-4 px-4 py-10"
+    >
       <div className="flex w-full max-w-[400px] flex-col gap-6 rounded-lg border bg-card p-6 sm:p-8">
         <Wordmark />
         <div className="flex flex-col gap-2">
@@ -42,6 +48,13 @@ export default async function SignInPage(props: {
           notice={notice}
         />
       </div>
+      <footer className="flex items-center gap-3 text-caption text-subtle-foreground">
+        <Link href={PRIVACY_NOTICE_PATH} className="underline underline-offset-2">
+          Privacy notice
+        </Link>
+        <span aria-hidden="true">·</span>
+        <span>v{APP_VERSION}</span>
+      </footer>
     </main>
   );
 }

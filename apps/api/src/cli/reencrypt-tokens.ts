@@ -9,11 +9,11 @@
  *
  * Never prints token values.
  */
-import { validateEnv } from '../../src/config/env';
-import { loadEnvFiles } from '../../src/config/load-env';
-import { reencryptTokens } from '../../src/crypto/reencrypt-tokens';
-import { TokenCipher } from '../../src/crypto/token-cipher';
-import { createPrismaClient } from '../../src/prisma/create-client';
+import { validateEnv } from '../config/env';
+import { loadEnvFiles } from '../config/load-env';
+import { reencryptTokens } from '../crypto/reencrypt-tokens';
+import { TokenCipher } from '../crypto/token-cipher';
+import { createPrismaClient } from '../prisma/create-client';
 
 async function main() {
   loadEnvFiles();

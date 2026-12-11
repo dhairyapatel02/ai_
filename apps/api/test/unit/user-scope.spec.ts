@@ -17,7 +17,6 @@ const USER_OWNED = [
   'syncRun',
   'generatedDocument',
   'impactScore',
-  'impactScoreLegacy',
   'metricSnapshot',
   'userSettings',
   'aiUsage',

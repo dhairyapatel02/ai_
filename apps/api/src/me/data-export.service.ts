@@ -30,7 +30,6 @@ export const EXPORT_SECTIONS = {
   syncRuns: 'SyncRun',
   metricSnapshots: 'MetricSnapshot',
   impactScores: 'ImpactScore',
-  legacyImpactScores: 'ImpactScoreLegacy',
   documents: 'GeneratedDocument',
   documentVersions: 'DocumentVersion',
   aiUsage: 'AiUsage',
@@ -143,9 +142,6 @@ export class DataExportService {
       p.metricSnapshot.findMany({ where: { userId }, ...paged(c) }),
     );
     await array('impactScores', (c) => p.impactScore.findMany({ where: { userId }, ...paged(c) }));
-    await array('legacyImpactScores', (c) =>
-      p.impactScoreLegacy.findMany({ where: { userId }, ...paged(c) }),
-    );
     await array('documents', (c) =>
       p.generatedDocument.findMany({ where: { userId }, ...paged(c) }),
     );

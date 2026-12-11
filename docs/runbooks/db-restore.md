@@ -1,8 +1,11 @@
 # Runbook: database restore
 
 Postgres 16 holds everything that matters (Redis holds only queues, caches, rate-limit counters and
-short-lived sessions for the queue dashboard). Backups are the hosting provider's job: **7 daily +
-4 weekly**, encrypted at rest (DATA_MODEL_V2 §6; configuration is P15). This runbook restores a
+short-lived sessions for the queue dashboard). Backups (target: **7 daily + 4 weekly**, encrypted
+at rest, DATA_MODEL_V2 §6): on the managed setup, Render Postgres backups for the plan (restore into
+a new database from the dashboard); self-hosted, the `backup` profile of `docker-compose.prod.yml`
+(nightly `pg_dump -Fc` to `./backups`, `BACKUP_KEEP_DAYS`) plus an off-host copy
+(`docs/DEPLOYMENT.md`). This runbook restores a
 logical dump or a provider snapshot, and was drilled in P14.
 
 ## P14 drill (2026-12-04)

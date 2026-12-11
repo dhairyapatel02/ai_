@@ -1,0 +1,44 @@
+# Reverse proxy for docker-compose.prod.yml (P15, ADR-0015). Caddy obtains and renews TLS
+# certificates automatically (Let's Encrypt / ZeroSSL) for real domains and redirects HTTP to HTTPS.
+#
+#   APP_SITE  web app address (compose default: https://${APP_DOMAIN})
+#   API_SITE  API address     (compose default: https://${API_DOMAIN})
+# For a local run without TLS set e.g. APP_SITE=http://localhost:8080 and
+# API_SITE=http://api.localhost:8080 (DEPLOYMENT.md → Local production run).
+{
+	email {$ACME_EMAIL}
+	# Server-sent events and graceful shutdown: no write timeout on proxied responses.
+	servers {
+		timeouts {
+			read_header 10s
+			idle 2m
+		}
+	}
+}
+
+(security_headers) {
+	header {
+		# HSTS only matters over HTTPS; browsers ignore it on plain HTTP.
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+}
+
+{$APP_SITE} {
+	import security_headers
+	encode zstd gzip
+	reverse_proxy web:3000
+}
+
+{$API_SITE} {
+	import security_headers
+	# The API rejects bodies above 256 KB itself; stop anything larger at the edge.
+	request_body {
+		max_size 1MB
+	}
+	# Document generation streams over SSE (GET /api/documents/:id/stream, ≥ 5 minutes):
+	# flush every event immediately and never buffer (ADR-0013 constraint 6).
+	reverse_proxy api:4000 {
+		flush_interval -1
+	}
+}

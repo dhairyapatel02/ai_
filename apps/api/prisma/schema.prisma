@@ -21,7 +21,8 @@ enum Provider {
   LINEAR
 }
 
-// OAUTH_APP = legacy v0.1 rows only (migrated to NEEDS_REAUTH, ADR-0004).
+// OAUTH_APP = legacy v0.1 rows only (migrated to NEEDS_REAUTH, ADR-0004). Kept by P15-1: rows can
+// remain on upgraded v0.1 installs until their owner reconnects (upgrade in place, D-032).
 // OAUTH2 = GitLab / Jira Cloud (3LO) / Linear user authorization (P13, D-030).
 enum IntegrationMechanism {
   GITHUB_APP
@@ -194,7 +195,6 @@ model User {
   aiUsage      AiUsage[]
   impactScores ImpactScore[]
   snapshots    MetricSnapshot[]
-  legacyScores ImpactScoreLegacy[]
   achievements Achievement[]
   goals        Goal[]
   digests      DigestDelivery[]
@@ -688,25 +688,6 @@ model AiUsage {
   @@index([userId, createdAt])
   @@index([userId, feature, createdAt])
   @@map("ai_usage")
-}
-
-/// v0.1 LLM-generated scores (AI-01), renamed by migration P07-1. Never displayed; dropped in P15.
-model ImpactScoreLegacy {
-  id              String   @id @default(cuid())
-  userId          String
-  month           Int
-  year            Int
-  overall         Float
-  featureDelivery Float
-  codeQuality     Float
-  collaboration   Float
-  leadership      Float
-  highlights      String[] @default([])
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@unique([userId, month, year])
-  @@map("impact_scores_legacy")
 }
 
 // ───────────── Metrics (KPI_METHODOLOGY §4, §6; migration P07-1) ─────────────

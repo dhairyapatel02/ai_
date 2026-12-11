@@ -1,6 +1,6 @@
 # Traceability Matrix
 
-*Phase 03 · 2026-11-09; issue statuses updated in P14 (2026-12-05).* Maps every PRD feature to its methodology/ADR, data model, endpoints, UI
+*Phase 03 · 2026-11-09; issue statuses updated in P14 (2026-12-05) and P15 (release v2.0.0).* Maps every PRD feature to its methodology/ADR, data model, endpoints, UI
 page and implementing phase(s), and maps every open `audit/ISSUES.md` row targeting P05 or later to
 a feature (or marks it won't-fix for v2.0). UI routes were confirmed by P04 in
 [`../design/IA.md`](../design/IA.md) (2026-11-09); `A-n` endpoints are P04 amendments in
@@ -115,7 +115,7 @@ Issues targeting only P02 are P02's responsibility and not repeated here. "WF" =
 | SEC-11 | 🟡 | ADR-0009 | P08 | ✅ fixed in P08 (evidence delimiting + injection eval) |
 | SEC-12 | 🟡 | ADR-0006 | P05 | |
 | SEC-13 | 🟡 | F-17, ADR-0004 | P05/P06 | token revoke on disconnect |
-| SEC-14 | 🟡 | ADR-0013 | P15 | non-root images |
+| SEC-14 | 🟡 | ADR-0013, ADR-0015 | P15 | non-root images; ✅ fixed in P15 (multi-stage, prod deps only, `USER node`, healthchecks, `migrate` release step) |
 | BUG-05 | 🟡 | KPI §2.4, ADR-0006 | P05 (validation), P07 (periods) | inclusive end dates ✅ (P05 + P07 period grammar) |
 | BUG-06 | 🟡 | F-05, KPI §2.4 | P07 | ✅ fixed in P07 |
 | BUG-07 | 🟡 | ADR-0006, F-40–F-42 | P05, P08 | |
@@ -129,7 +129,7 @@ Issues targeting only P02 are P02's responsibility and not repeated here. "WF" =
 | DATA-08 | 🟡 | ADR-0007, DATA_MODEL | P06 | |
 | DATA-09 | 🟡 | ADR-0008 (recompute flow) | P07 | ✅ fixed in P07 |
 | DATA-10 | ⚪ | DATA_MODEL_V2 (designed in P03) | P06 (implement) | |
-| OPS-13 | 🟡 | ARCHITECTURE §11 | P14, P15 | ✅ fixed in P14 (trace ids, metrics, Sentry opt-in); dashboards with the deploy → P15 |
+| OPS-13 | 🟡 | ARCHITECTURE §11 | P14, P15 | ✅ fixed in P14 (trace ids, metrics, Sentry opt-in); dashboards with the deploy → P15; P15: Prometheus rules `deploy/monitoring/alerts.yml`, routing in OPERATIONS.md |
 | AI-04 | 🟡 | ADR-0009 | P08 | ✅ fixed in P08 |
 | AI-05 | 🟡 | ADR-0009 | P08 | ✅ fixed in P08 |
 | AI-06 | 🟡 | F-45, ADR-0009 | P08 | ✅ fixed in P08 |
@@ -175,8 +175,8 @@ Issues targeting only P02 are P02's responsibility and not repeated here. "WF" =
 | DEBT-12 | ⚪ | ADR-0002 | P09, P14 | added by P06: ESM `prisma-client` generator, drop root Prisma devDependencies; ☑️ accepted in P14 → v2.1 |
 | DATA-12 | 🟡 | F-26, F-28, KPI §3.2 (revert rate) | P14 | added by P07: late reverts refresh the merge period’s cached score; ✅ fixed in P14 |
 | PERF-06 | ⚪ | ADR-0008, ARCHITECTURE_V2 §9 | P14 | added by P07: per-user data version against the score cache-write race; ✅ fixed in P14 |
-| AI-10 | 🟡 | F-40–F-42, ADR-0009 (model tier revisit) | P14 | added by P08: live eval + Opus/Sonnet comparison need a key; → P15: needs `ANTHROPIC_API_KEY` in the environment |
-| AI-11 | ⚪ | ADR-0009 (prompt caching) | P14 | added by P08: verify cache reads live; ✅ fixed in P14 (prefixes ≥ 512 tokens); live hits checked with AI-10 |
+| AI-10 | 🟡 | F-40–F-42, ADR-0009 (model tier revisit) | P14 | added by P08: live eval + Opus/Sonnet comparison need a key; → P15: needs `ANTHROPIC_API_KEY` in the environment; ☑️ accepted in P15 (no key reached the session) → v2.1 |
+| AI-11 | ⚪ | ADR-0009 (prompt caching) | P14 | added by P08: verify cache reads live; ✅ fixed in P14 (prefixes ≥ 512 tokens); live hits checked with AI-10 (not possible in P15, see AI-10) |
 | AI-12 | ⚪ | F-47 | P14 | added by P08: section regenerate costs a full generation (unchanged in P11); ☑️ accepted in P14 → v2.1 |
 
 | GAP-12 | ⚪ | F-10 | P14 | added by P09: name the organization on the approval-pending screen; ☑️ accepted in P14 → v2.1 |
@@ -191,11 +191,15 @@ Issues targeting only P02 are P02's responsibility and not repeated here. "WF" =
 | GAP-18 | ⚪ | F-43, F-45, F-60 | P12 | ✅ fixed in P12: achievements in evidence packs, RefResolver, chip links |
 | DEBT-14 | ⚪ | F-49, ADR-0012 | P14 | added by P11: render PDFs off the API event loop; ✅ fixed in P14 (`pdf-render-pool`) |
 | GAP-19 | ⚪ | F-41, F-62 | P14 | added by P12: goals in the appraisal prompt (new prompt version); ☑️ accepted in P14 → v2.1 |
-| GAP-20 | ⚪ | F-60 | v2.1 | added by P12: "Evidence removed" needs denormalised evidence refs |
-| GAP-21 | ⚪ | F-63 | P14/P15 | added by P12: bounces, one-click unsubscribe POST, SPF/DKIM; 🟡 P14: one-click unsubscribe POST; bounces and SPF/DKIM → P15 |
+| GAP-20 | ⚪ | F-60 | v2.1 | added by P12: "Evidence removed" needs denormalised evidence refs · ☑️ P15 → ROADMAP_V2_1 |
+| GAP-21 | ⚪ | F-63 | P14/P15 | added by P12: bounces, one-click unsubscribe POST, SPF/DKIM; 🟡 P14: one-click unsubscribe POST; bounces and SPF/DKIM → P15; ☑️ P15: DNS guide + operator procedure (OPERATIONS.md), webhooks → v2.1 |
 | SEC-20 · SEC-21 · SEC-22 · SEC-23 | 🟡/🟠 | F-01, F-19, F-40, ADR-0003, ADR-0004 | P14 | added + ✅ fixed in P14: header allow-list in logs, push webhooks scoped to synced repos, no trusted-provider linking, quota advisory lock ([SECURITY_REPORT](../qa/SECURITY_REPORT.md)) |
 | UX-15 · UX-16 · UX-17 | 🟡/⚪ | F-75 | P14 | added + ✅ fixed in P14: dialog focus return, focus under the bottom bar, axe moderate findings ([A11Y_REPORT](../qa/A11Y_REPORT.md)) |
-| UX-18 | ⚪ | F-75 | P15 | added by P14: real screen-reader pass (VoiceOver, NVDA) |
+| UX-18 | ⚪ | F-75 | P15 | added by P14: real screen-reader pass (VoiceOver, NVDA); ☑️ P15: Firefox/WebKit CI matrix + `qa/SCREEN_READER_CHECKLIST.md`; manual pass = owner task |
+| OPS-14 | 🟡 | ADR-0013, ADR-0015 | P15 | registry pulls: ✅ fixed in P15 (digest-pinned base images, optional authenticated pulls, mirror arg, Dependabot) |
+| SEC-24 | 🟡 | ADR-0015 | v2.1 | added by P15: public Postgres endpoint for Vercel; ☑️ mitigated (TLS, `devimpact_web` role) |
 | PERF-08 | 🟡 | ADR-0010, F-20 | v2.1 | added by P14: mobile Lighthouse 55–97 on a simulated low-end phone (desktop gate met, [PERF_REPORT](../qa/PERF_REPORT.md)) |
 
 Every open ISSUES row with a target of P05 or later is mapped above (GAP-10 was won't-fix for v2.0 until D-029; fixed in P13). After P14, 9 rows stay open, none 🔴/🟠: SEC-14, OPS-14, AI-10, GAP-21, UX-18 (P15) and GAP-20, GAP-23, GAP-24, PERF-08 (v2.1). ☑️ marks a row the P14 review accepted with a reason in ISSUES.md.
+
+**After P15 (v2.0.0):** 0 rows open. SEC-14 and OPS-14 are fixed; AI-10, GAP-21, UX-18, GAP-20, GAP-23, GAP-24, PERF-08 and SEC-24 are accepted (☑️) and listed in [`../ROADMAP_V2_1.md`](../ROADMAP_V2_1.md) or as owner tasks in PROGRESS.

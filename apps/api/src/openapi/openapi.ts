@@ -5,6 +5,7 @@ import { ERROR_CODES, ErrorEnvelope } from '@devimpact/shared';
 import express from 'express';
 import { z } from 'zod';
 
+import { APP_VERSION } from '../version';
 import { listRoutes, type RouteInfo } from './routes';
 
 import type { INestApplication } from '@nestjs/common';
@@ -104,7 +105,7 @@ export function buildOpenApiDocument(app: INestApplication): JsonSchema {
     openapi: '3.1.0',
     info: {
       title: 'DevImpact AI API',
-      version: '2.0.0-dev',
+      version: APP_VERSION,
       description:
         'Authenticated with `Authorization: Bearer <JWT>` from the web app (`GET /api/auth/token`). ' +
         `Error codes: ${ERROR_CODES.join(', ')}.`,

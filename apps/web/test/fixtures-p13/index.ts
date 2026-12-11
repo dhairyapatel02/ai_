@@ -4,7 +4,7 @@
  * commit email) + Jira (issues, detected story points field) + Linear (needs reconnection), the
  * provider list, issue feed / detail, KPIs with the Issues section, per-provider breakdown and the
  * career timeline with completed issues. Refresh: `npm run db:seed`, build the API, then run the
- * capture script (README → Web app → View tests).
+ * capture script (docs/CONTRIBUTING.md → View tests).
  */
 import career from './career.json';
 import definitions from './definitions.json';

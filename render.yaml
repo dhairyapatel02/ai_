@@ -1,0 +1,174 @@
+# Render Blueprint — production API, worker, Postgres and Key Value (ADR-0015, docs/DEPLOYMENT.md).
+# The web app runs on Vercel (apps/web/vercel.json). Staging: deploy/render/render.staging.yaml,
+# the same layout with `-staging` names and smaller plans.
+#
+# Images come from GHCR, built by .github/workflows/release.yml on a v* tag. The release workflow
+# deploys an exact image digest through each service's deploy hook, so pushes to main never deploy.
+# Secrets (`sync: false`) are entered once in the Render dashboard; nothing secret is in this file.
+# Plans and region are a starting point: see the sizing table in docs/DEPLOYMENT.md.
+
+previews:
+  # PR previews run on Vercel (web) against staging; the API has no per-PR copies (ADR-0015).
+  generation: off
+
+envVarGroups:
+  # Shared by api and worker. Values marked sync: false are set in the dashboard.
+  - name: devimpact-shared
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: WEB_URL
+        value: https://devimpact.example.com
+      - key: AUTH_JWT_ISSUER
+        value: https://devimpact.example.com
+      - key: AUTH_JWKS_URL
+        value: https://devimpact.example.com/api/auth/jwks
+      - key: RUN_WORKER_IN_API
+        value: 'false'
+      - key: DATABASE_POOL_MAX
+        value: '10'
+      - key: EMAIL_TRANSPORT
+        value: resend
+      - key: EMAIL_FROM
+        value: DevImpact <digest@mail.devimpact.example.com>
+      - key: SENTRY_ENVIRONMENT
+        value: production
+      # REQUIRED secrets (boot fails without them, and on .env.example values).
+      - key: TOKEN_ENCRYPTION_KEYS # "1:<openssl rand -base64 32>"
+        sync: false
+      - key: TOKEN_ENCRYPTION_ACTIVE_KEY
+        value: '1'
+      - key: OAUTH_STATE_SECRET
+        generateValue: true
+      - key: UNSUBSCRIBE_TOKEN_SECRET
+        generateValue: true
+      # GitHub App (data source) — docs/SETUP_OAUTH.md.
+      - key: GITHUB_APP_ID
+        sync: false
+      - key: GITHUB_APP_SLUG
+        sync: false
+      - key: GITHUB_APP_CLIENT_ID
+        sync: false
+      - key: GITHUB_APP_CLIENT_SECRET
+        sync: false
+      - key: GITHUB_APP_PRIVATE_KEY # base64 of the PEM
+        sync: false
+      - key: GITHUB_WEBHOOK_SECRET
+        sync: false
+      # Optional providers (leave unset to hide them on Settings → Integrations).
+      - key: GITLAB_CLIENT_ID
+        sync: false
+      - key: GITLAB_CLIENT_SECRET
+        sync: false
+      - key: GITLAB_WEBHOOK_SECRET
+        sync: false
+      - key: JIRA_CLIENT_ID
+        sync: false
+      - key: JIRA_CLIENT_SECRET
+        sync: false
+      - key: JIRA_WEBHOOK_SECRET
+        sync: false
+      - key: LINEAR_CLIENT_ID
+        sync: false
+      - key: LINEAR_CLIENT_SECRET
+        sync: false
+      - key: LINEAR_WEBHOOK_SECRET
+        sync: false
+      # AI, email, observability.
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: SENTRY_DSN
+        sync: false
+      - key: SENTRY_RELEASE
+        sync: false
+
+services:
+  - type: web
+    name: devimpact-api
+    runtime: image
+    image:
+      url: ghcr.io/dhairyapatel02/devimpact-api:2.0.0
+      creds:
+        fromRegistryCreds:
+          name: ghcr-devimpact
+    region: virginia
+    plan: standard
+    numInstances: 1
+    healthCheckPath: /api/health
+    # Release step: migrations run once per deploy, before the new instances take traffic.
+    preDeployCommand: sh /app/apps/api/docker-entrypoint.sh migrate
+    autoDeploy: false
+    domains:
+      - api.devimpact.example.com
+    envVars:
+      - fromGroup: devimpact-shared
+      - key: DATABASE_URL
+        fromDatabase:
+          name: devimpact-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: devimpact-kv
+          property: connectionString
+      # Render's load balancer is one hop in front of the container; verify with
+      # docs/DEPLOYMENT.md → "Check TRUST_PROXY_HOPS".
+      - key: TRUST_PROXY_HOPS
+        value: '1'
+      - key: METRICS_TOKEN # optional: enables /api/ops/metrics
+        sync: false
+      - key: ADMIN_USER_IDS # optional: enables the queue dashboard
+        sync: false
+
+  - type: worker
+    name: devimpact-worker
+    runtime: image
+    image:
+      url: ghcr.io/dhairyapatel02/devimpact-api:2.0.0
+      creds:
+        fromRegistryCreds:
+          name: ghcr-devimpact
+    region: virginia
+    # AI generation and PDF rendering (worker threads) run here.
+    plan: standard
+    numInstances: 1
+    dockerCommand: node dist/worker.js
+    autoDeploy: false
+    envVars:
+      - fromGroup: devimpact-shared
+      - key: DATABASE_URL
+        fromDatabase:
+          name: devimpact-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: devimpact-kv
+          property: connectionString
+      - key: WORKER_HEARTBEAT_FILE
+        value: /tmp/worker-heartbeat
+
+  # Redis-compatible store for BullMQ queues, rate limits and SSE event streams (Redis Streams).
+  - type: keyvalue
+    name: devimpact-kv
+    region: virginia
+    plan: starter
+    # BullMQ refuses to run with an eviction policy.
+    maxmemoryPolicy: noeviction
+    # Private network only: no external connections.
+    ipAllowList: []
+
+databases:
+  - name: devimpact-db
+    region: virginia
+    plan: basic-1gb
+    postgresMajorVersion: '16'
+    databaseName: devimpact
+    user: devimpact
+    # The Vercel web app connects over the internet as the least-privilege `devimpact_web` role
+    # (deploy/sql/web-role.sql), TLS required. Narrow this list if you buy Vercel static IPs.
+    ipAllowList:
+      - source: 0.0.0.0/0
+        description: Vercel functions (dynamic egress IPs)

@@ -49,7 +49,7 @@ x-api-env: &api-env
 
 services:
   postgres:
-    image: postgres:16-alpine
+    image: postgres:16.16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
     environment:
       POSTGRES_USER: devimpact
       POSTGRES_PASSWORD: devimpact_password
@@ -65,7 +65,7 @@ services:
       retries: 10
 
   redis:
-    image: redis:7-alpine
+    image: redis:7.4.12-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     ports:
       - '6379:6379'
     volumes:
@@ -76,7 +76,23 @@ services:
       timeout: 5s
       retries: 10
 
+  # Release step (P15, SEC-14): applies migrations once, then exits. api and worker start after it.
+  migrate:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    image: devimpact-api
+    command: ['migrate']
+    environment:
+      DATABASE_URL: postgresql://devimpact:devimpact_password@postgres:5432/devimpact
+    healthcheck:
+      disable: true
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   api:
+    # Same image as `migrate` (identical build is served from cache).
     build:
       context: .
       dockerfile: apps/api/Dockerfile
@@ -92,6 +108,8 @@ services:
       <<: *api-env
       API_PORT: '4000'
     depends_on:
+      migrate:
+        condition: service_completed_successfully
       postgres:
         condition: service_healthy
       redis:
@@ -104,7 +122,7 @@ services:
       start_period: 30s
 
   worker:
-    # Same image as the API (identical build is served from cache).
+    # Same image as the API.
     build:
       context: .
       dockerfile: apps/api/Dockerfile
@@ -117,7 +135,6 @@ services:
         required: false
     environment:
       <<: *api-env
-      RUN_MIGRATIONS: 'false'
       WORKER_HEARTBEAT_FILE: /tmp/worker-heartbeat
     depends_on:
       api:

@@ -39,3 +39,6 @@ blob-report/
 # Docker
 .docker-data/
 dump.rdb
+
+# Vercel CLI project link (release workflow; contains org/project ids only)
+.vercel/

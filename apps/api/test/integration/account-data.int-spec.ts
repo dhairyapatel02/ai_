@@ -129,18 +129,6 @@ describe('Account data: export, deletion, entitlements (integration)', () => {
         explanation: 'x',
       },
     });
-    await t.prisma.impactScoreLegacy.create({
-      data: {
-        userId: user.id,
-        month: 1,
-        year: 2026,
-        overall: 1,
-        featureDelivery: 1,
-        codeQuality: 1,
-        collaboration: 1,
-        leadership: 1,
-      },
-    });
     const doc = await f.document(user.id);
     await t.prisma.aiUsage.create({
       data: {

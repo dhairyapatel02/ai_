@@ -1,0 +1,274 @@
+name: Release
+
+# P15 (ADR-0015). A `v*` tag builds and pushes the GHCR images, then — once the repository is set up
+# for deployment (variable DEPLOY_ENABLED=true, secrets per GitHub environment, docs/DEPLOYMENT.md)
+# — deploys staging, smoke-tests it, deploys production, smoke-tests the staged web build and
+# promotes it. Rollback: run this workflow manually with an older tag and `redeploy_only: true`
+# (docs/DEPLOYMENT.md → Rollback).
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag to (re)deploy, e.g. v2.0.0
+        required: true
+      redeploy_only:
+        description: Skip the image build and deploy the images already pushed for this tag
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  NODE_VERSION: 22
+  # Pinned (D-033); bump deliberately.
+  VERCEL_CLI_VERSION: 68.6.0
+  TAG: ${{ inputs.tag || github.ref_name }}
+
+jobs:
+  verify:
+    name: Verify tag and version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      api_image: ${{ steps.v.outputs.api_image }}
+      web_image: ${{ steps.v.outputs.web_image }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - id: v
+        name: Tag must match every workspace version
+        run: |
+          version="${TAG#v}"
+          for f in package.json apps/api/package.json apps/web/package.json packages/shared/package.json; do
+            actual="$(node -p "require('./$f').version")"
+            if [ "$actual" != "$version" ]; then
+              echo "::error file=$f::version $actual does not match tag $TAG"; exit 1
+            fi
+          done
+          owner="$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "api_image=ghcr.io/$owner/devimpact-api" >> "$GITHUB_OUTPUT"
+          echo "web_image=ghcr.io/$owner/devimpact-web" >> "$GITHUB_OUTPUT"
+
+  images:
+    name: Build and push images (GHCR)
+    needs: verify
+    if: ${{ github.event_name == 'push' || !inputs.redeploy_only }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      # OPS-14: authenticated Docker Hub pulls for the pinned base images, when configured.
+      - name: Log in to Docker Hub (optional)
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        if: env.DOCKERHUB_USERNAME != ''
+        run: echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
+      - id: meta-api
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ needs.verify.outputs.api_image }}
+          tags: |
+            type=semver,pattern={{version}},value=${{ env.TAG }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ env.TAG }}
+            type=sha
+      - name: API + worker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/api/Dockerfile
+          push: true
+          platforms: linux/amd64
+          tags: ${{ steps.meta-api.outputs.tags }}
+          labels: ${{ steps.meta-api.outputs.labels }}
+          provenance: mode=max
+          sbom: true
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,mode=max,scope=api
+      - id: meta-web
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ needs.verify.outputs.web_image }}
+          tags: |
+            type=semver,pattern={{version}},value=${{ env.TAG }}
+            type=sha
+      # Self-hosting image only (Vercel builds the managed web app from source). NEXT_PUBLIC_API_URL
+      # is inlined at build time: this image targets vars.PRODUCTION_API_URL; other domains build
+      # their own (docker-compose.prod.yml builds from source by default).
+      - name: Web image (self-hosting)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/web/Dockerfile
+          push: true
+          platforms: linux/amd64
+          tags: ${{ steps.meta-web.outputs.tags }}
+          labels: ${{ steps.meta-web.outputs.labels }}
+          build-args: |
+            NEXT_PUBLIC_API_URL=${{ vars.PRODUCTION_API_URL || 'https://api.devimpact.example.com/api' }}
+            NEXT_PUBLIC_SENTRY_DSN=${{ vars.NEXT_PUBLIC_SENTRY_DSN }}
+            NEXT_PUBLIC_SENTRY_ENVIRONMENT=production
+            NEXT_PUBLIC_SENTRY_RELEASE=${{ needs.verify.outputs.version }}
+          provenance: mode=max
+          sbom: true
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,mode=max,scope=web
+
+  deploy-staging:
+    name: Deploy staging
+    needs: [verify, images]
+    # Runs after a build, or alone for a redeploy; skipped until deployment is configured.
+    if: ${{ always() && vars.DEPLOY_ENABLED == 'true' && needs.verify.result == 'success' && (needs.images.result == 'success' || needs.images.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      packages: read
+    environment:
+      name: staging
+      url: ${{ vars.WEB_URL }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Deploy API (Render runs migrations in its pre-deploy step), then the worker
+        env:
+          API_HOOK: ${{ secrets.RENDER_API_DEPLOY_HOOK }}
+          WORKER_HOOK: ${{ secrets.RENDER_WORKER_DEPLOY_HOOK }}
+          API_URL: ${{ vars.API_URL }}
+          IMAGE: ${{ needs.verify.outputs.api_image }}:${{ needs.verify.outputs.version }}
+          VERSION: ${{ needs.verify.outputs.version }}
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          RENDER_WORKER_SERVICE_ID: ${{ vars.RENDER_WORKER_SERVICE_ID }}
+        run: bash scripts/release/render-deploy.sh
+      - name: Deploy web (Vercel, staging environment)
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: |
+          npm install -g "vercel@$VERCEL_CLI_VERSION"
+          vercel pull --yes --environment=staging
+          vercel build --target=staging
+          vercel deploy --prebuilt --target=staging > deployment-url.txt
+          echo "Staging deployment: $(cat deployment-url.txt)"
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Smoke test staging
+        run: npx playwright test -c playwright.smoke.config.ts --trace off
+        env:
+          CI: true
+          SMOKE_WEB_URL: ${{ vars.WEB_URL }}
+          SMOKE_API_URL: ${{ vars.API_URL }}
+          SMOKE_EXPECT_VERSION: ${{ needs.verify.outputs.version }}
+
+  deploy-production:
+    name: Deploy production
+    needs: [verify, deploy-staging]
+    if: ${{ always() && needs.deploy-staging.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      packages: read
+    # Add required reviewers to this GitHub environment for a manual approval gate.
+    environment:
+      name: production
+      url: ${{ vars.WEB_URL }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Deploy API (migrations in the pre-deploy step), then the worker
+        env:
+          API_HOOK: ${{ secrets.RENDER_API_DEPLOY_HOOK }}
+          WORKER_HOOK: ${{ secrets.RENDER_WORKER_DEPLOY_HOOK }}
+          API_URL: ${{ vars.API_URL }}
+          IMAGE: ${{ needs.verify.outputs.api_image }}:${{ needs.verify.outputs.version }}
+          VERSION: ${{ needs.verify.outputs.version }}
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          RENDER_WORKER_SERVICE_ID: ${{ vars.RENDER_WORKER_SERVICE_ID }}
+        run: bash scripts/release/render-deploy.sh
+      - name: Build and stage web (Vercel production, domain not assigned yet)
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: |
+          npm install -g "vercel@$VERCEL_CLI_VERSION"
+          vercel pull --yes --environment=production
+          vercel build --prod
+          vercel deploy --prebuilt --prod --skip-domain > deployment-url.txt
+          echo "Staged production deployment: $(cat deployment-url.txt)"
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Smoke test the staged web build against the production API
+        run: |
+          SMOKE_WEB_URL="$(cat deployment-url.txt)" \
+            npx playwright test -c playwright.smoke.config.ts --trace off
+        env:
+          CI: true
+          SMOKE_WEB_ORIGIN: ${{ vars.WEB_URL }}
+          SMOKE_API_URL: ${{ vars.API_URL }}
+          SMOKE_EXPECT_VERSION: ${{ needs.verify.outputs.version }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+      - name: Promote the tested build to the production domain
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: vercel promote "$(cat deployment-url.txt)" --yes
+      - name: Smoke test production
+        run: npx playwright test -c playwright.smoke.config.ts --trace off
+        env:
+          CI: true
+          SMOKE_WEB_URL: ${{ vars.WEB_URL }}
+          SMOKE_API_URL: ${{ vars.API_URL }}
+          SMOKE_EXPECT_VERSION: ${{ needs.verify.outputs.version }}
+      - name: Upload smoke results on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-production
+          path: |
+            test-results/
+            playwright-report/
+          retention-days: 14
