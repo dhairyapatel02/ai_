@@ -42,7 +42,7 @@
     "@next/eslint-plugin-next": "16.4.6",
     "@playwright/test": "1.63.0",
     "@prisma/client": "7.10.1",
-    "@types/node": "^22.20.0",
+    "@types/node": "^26.6.11",
     "autocannon": "9.0.0",
     "eslint": "^9.39.0",
     "eslint-config-prettier": "^10.1.0",

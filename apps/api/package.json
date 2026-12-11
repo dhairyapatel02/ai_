@@ -75,7 +75,7 @@
     "@nestjs/testing": "^11.1.0",
     "@types/express": "^5.0.0",
     "@types/jest": "^30.0.0",
-    "@types/node": "^22.20.0",
+    "@types/node": "^26.6.11",
     "@types/pg": "^8.23.1",
     "@types/supertest": "^6.0.3",
     "fast-check": "^4.10.2",
