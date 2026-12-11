@@ -1973,12 +1973,19 @@ shadcn row). Counts: 🔴 10 · 🟠 35 · 🟡 64 · ⚪ 42 · total 151. 9 ope
 **Checks:**
 - `npm run check`: pass. API unit 334, web 280, shared 83, build.
 - `npm run test:int`: pass, 26 suites, 238 tests.
-- Playwright (Chromium, local): @@E2E_RESULT@@. Firefox and WebKit run in CI only.
+- Playwright (Chromium, local): 57 passed, 20 skipped (the five screenshot specs, gated by `SCREENSHOTS`), 0 failed, 9.7 min. Firefox and WebKit run in CI only.
 - Production compose smoke (local, no TLS): 5/5.
 - `promtool check rules`: 7 rules.
 - gitleaks 8.30.1, git mode over the full history: no leaks.
 - Final `security-review` of the branch diff: no findings.
-- **Fresh-container README walkthrough:** @@WALKTHROUGH@@.
+- **Fresh-container README walkthrough:** **6 min 23 s** wall clock, under the 15-minute target.
+  Fresh clone of this branch in a new directory, then the README Quick start exactly as written:
+  `npm ci` done at +61 s, `docker compose up -d postgres redis` at +64 s, `db:deploy` + `db:seed`
+  at +74 s, `dev:api` serving at +98 s, `dev:web` ready, and "Sign in as demo@devimpact.dev"
+  landing on the Dashboard (version 2.0.0 shown) at +383 s. About 4 minutes of that total was a
+  readiness probe of mine on a wrong path, waiting out its own timeout. Caveats: the npm cache
+  and the `postgres:16-alpine`/`redis:7-alpine` images were already on the machine. A cold
+  machine adds the download time..
 
 **Acceptance criteria:**
 - [x] Production compose starts on a clean machine (CI job + local smoke).
