@@ -919,3 +919,69 @@ v2.1 items stay there).
 - **Supply chain:** Dependabot covers npm (grouped, weekly), GitHub Actions and Docker. The
   `secrets` CI job runs gitleaks over the full history; reviewed false positives are fingerprinted
   in `.gitleaksignore`.
+
+### D-032 · Hosting and P15 release choices (resolves D-013) · CONFIRMED · P15 · **USER DECISIONS**
+**User decisions (2026-12-05):**
+1. **Hosting:** Vercel (web) + Render (API, worker, Postgres, Key Value) —
+   [ADR-0015](blueprint/adr/ADR-0015-hosting-vercel-render.md), superseding ADR-0013. Docker
+   Compose self-hosting stays supported (`docker-compose.prod.yml` + Caddy).
+2. **Domains:** placeholders until chosen — `devimpact.example.com`, `api.devimpact.example.com`,
+   `mail.devimpact.example.com`, `staging.devimpact.example.com`,
+   `api.staging.devimpact.example.com`.
+3. **Deploy mode:** prepare only. No deployment from the P15 session; the owner runs the first
+   deploy (DEPLOYMENT.md → First deploy).
+4. **AI key:** the owner sets `ANTHROPIC_API_KEY` on the session environment for the live eval;
+   if it never appears, AI-10 is accepted with the reason and never faked.
+
+**Applied choices:**
+- **Images (SEC-14):** one API image with three roles (API, `node dist/worker.js`, `migrate`);
+  multi-stage, `npm ci --omit=dev --ignore-scripts`, npm/npx/corepack/yarn removed, `USER node`,
+  healthchecks (`docker-healthcheck.sh` checks the worker heartbeat or `/api/health`). The Prisma
+  CLI stays in the runtime image because pruning its dependencies broke `migrate` (smaller image →
+  v2.1). Web: Next standalone, `USER node`.
+- **Migrations are a release step**, never part of container start: `RUN_MIGRATIONS` defaults to
+  false; compose runs a one-shot `migrate` service; Render runs `preDeployCommand`.
+- **Base images (OPS-14):** pinned by tag + digest (node 22.23.5-alpine, postgres 16.16-alpine,
+  redis 7.4.12-alpine, caddy 2.11.9-alpine), optional authenticated Docker Hub pulls in CI,
+  `NODE_IMAGE` build arg for mirrors, Dependabot for Dockerfiles and compose files.
+- **Migration P15-1** `drop_legacy` drops `impact_scores_legacy` only. The enum value
+  `OAUTH_APP` is **kept**: upgraded v0.1 integrations keep it until they reconnect, and the
+  in-place upgrade path needs it.
+- **Release flow:** `v*` tag → GHCR images (SBOM + provenance) → staging (Render deploy hooks with
+  the image digest, Vercel `staging` custom environment) → smoke → production (Vercel
+  `--skip-domain`, smoke on the staged URL, `vercel promote`) → smoke. Rollback = redeploy an
+  older tag (`redeploy_only`) or `vercel rollback`. Pushes to `main` never deploy.
+- **PR previews are UI-only** (Vercel previews against staging; sign-in fails on preview origins).
+  Full-stack previews → v2.1.
+- **Web database access:** Vercel functions have dynamic egress IPs, so Render Postgres accepts
+  external TLS connections; the web app connects as the least-privilege role `devimpact_web`
+  (`deploy/sql/web-role.sql`, Better Auth tables + `user_settings` insert only, 40 connections).
+- **Operator scripts** move to `apps/api/src/cli/` and ship compiled in the image
+  (`node dist/cli/*.js`), so key rotation and plan changes run on the host.
+- **Version display:** `APP_VERSION` from `package.json` in the API (health, OpenAPI) and the web
+  (`NEXT_PUBLIC_APP_VERSION`), shown in the sign-in footer and the user menu.
+- **Privacy notice in the app:** `/privacy` renders `docs/PRIVACY.md` through a minimal React-only
+  Markdown renderer (`markdown-lite.tsx`, no HTML injection); `npm run sync:privacy` regenerates
+  the module and `check:docs-sync` fails CI on drift.
+- **Monitoring:** Prometheus rules in `deploy/monitoring/alerts.yml` (`promtool check rules`
+  passes); `severity: page | ticket` routing in OPERATIONS.md.
+- **Email (GAP-21):** SPF/DKIM/DMARC guide and an operator bounce/complaint procedure; automatic
+  provider webhooks → v2.1.
+- **Cross-browser:** Firefox and WebKit E2E matrix in CI on the core journeys (UX-18); the manual
+  screen-reader pass is an owner task (`qa/SCREEN_READER_CHECKLIST.md`).
+
+### D-033 · P15 pinned tools and versions · APPLIED (P15)
+No new npm dependencies. Pinned tools:
+
+| Tool | Version | Where | Why |
+|---|---|---|---|
+| Vercel CLI | 68.6.0 | `release.yml` (`VERCEL_CLI_VERSION`) | Prebuilt deploys, promote |
+| `node` base image | `22.23.5-alpine@sha256:4e5e4d77…` | API and web Dockerfiles | Reproducible builds (OPS-14) |
+| `postgres` | `16.16-alpine@sha256:f2f98726…` | both compose files | Same |
+| `redis` | `7.4.12-alpine@sha256:7f7d30b7…` | both compose files | Same |
+| `caddy` | `2.11.9-alpine@sha256:003a9780…` | `docker-compose.prod.yml` | TLS proxy |
+| `prom/prometheus` | v3.5.0 | local `promtool check rules` only | Validating `alerts.yml` |
+| Actions | `docker/setup-buildx-action@v3`, `docker/login-action@v3`, `docker/metadata-action@v5`, `docker/build-push-action@v6` | `release.yml` | Image build and push |
+
+actionlint was not used (its binary download was refused in the session); GitHub validates the
+workflows on push.
