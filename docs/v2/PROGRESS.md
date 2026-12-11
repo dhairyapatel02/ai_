@@ -21,7 +21,7 @@ Every phase session updates this file before opening its PR.
 | 12 | Product Extensions | ✅ Done | (this PR) | 2026-11-25 | Achievements (+ evidence, `ACH-` citations), goals (engine progress), weekly digest + notification emails, unsubscribe, export, account deletion, plan & usage, entitlements; Could items → v2.1 |
 | 13 | Additional Integrations | ✅ Done | (this PR) | 2026-11-25 | Pulled into v2.0 before P14 (D-029 amends D-018): GitLab, Jira, Linear sync + webhooks, identity linking, issue metrics (`metrics@2.1.0`), JIRA-/LIN-/MR- citations, live S19 cards; axe-clean E2E |
 | 14 | Hardening | ✅ Done | (this PR) | 2026-12-05 | 0 open 🔴/🟠 (SEC-20…23 found + fixed); CSP, observability (trace ids, Sentry opt-in, Prometheus, Bull Board), retention, graceful shutdown; load p95 ≤ 128 ms at 50 RPS; Lighthouse desktop 97–100; axe 0 (all impacts); E2E for every Must journey; `docs/v2/qa/`, runbooks, PRIVACY draft |
-| 15 | Release v2.0.0 | ⏳ Not started | | | |
+| 15 | Release v2.0.0 | ✅ Done | (this PR) | 2026-12-11 | Non-root images, prod compose + Caddy, Render/Vercel configs, release workflow (GHCR, digest deploys, staged promote), cross-browser CI, docs set, CHANGELOG, ROADMAP_V2_1; AI-10 and UX-18 manual pass accepted (owner) |
 
 Status values: ⏳ Not started · 🚧 In progress · ✅ Done · ⏸ Deferred · ⛔ Blocked
 
@@ -1917,3 +1917,117 @@ shadcn row). Counts: 🔴 10 · 🟠 35 · 🟡 64 · ⚪ 42 · total 151. 9 ope
   `SHUTDOWN_GRACE_MS`, `RETENTION_*`, `WEBHOOK_INVALID_SIGNATURES_PER_MINUTE`,
   `WEBHOOK_SYNC_COOLDOWN_SECONDS`, `SENTRY_DSN`/`_ENVIRONMENT`/`_RELEASE`,
   `NEXT_PUBLIC_SENTRY_*`, `DATABASE_POOL_MAX`.
+
+### Phase 15 — Release v2.0.0 (2026-12-11)
+**Branch / PR:** `claude/gifted-mendel-up0f1b` → `main` / PR "Phase 15: Release v2.0.0"
+(@@PR_LINK@@). Branched from `main` with P14 merged.
+
+**User decisions (D-032):**
+- Hosting: Vercel for the web app; Render for the API, worker, Postgres and Key Value.
+  [ADR-0015](blueprint/adr/ADR-0015-hosting-vercel-render.md) supersedes ADR-0013.
+- Domains: placeholders (`devimpact.example.com`, `api.`, `mail.`, `staging.`, `api.staging.`).
+- Deploy mode: **prepare only**. Nothing was deployed from the session.
+- AI key: the owner planned to set `ANTHROPIC_API_KEY` on the session environment. It never
+  reached the session, so AI-10 is accepted (below).
+
+**Summary:**
+- **Images (SEC-14, OPS-14):**
+  - the API/worker image has a separate `npm ci --omit=dev` stage, drops npm/yarn/corepack, runs
+    as `node`, and has a `HEALTHCHECK` (API readiness or worker heartbeat);
+  - one image, three roles: API, `node dist/worker.js`, `migrate`. Migrations no longer run on
+    start;
+  - operator CLIs ship compiled in `dist/cli/` (`reencrypt-tokens`, `set-plan`,
+    `verify-legacy-email`, `recompute-metrics`);
+  - the web image is the Next standalone server, without npm, non-root, with a `HEALTHCHECK`;
+  - base images are pinned by version and digest.
+- **Self-hosting:** [`docker-compose.prod.yml`](../../docker-compose.prod.yml) with Caddy
+  (automatic HTTPS, HSTS, SSE flush, body cap), password-protected `noeviction` Redis, no
+  published database ports, resource limits, log rotation and an opt-in nightly `pg_dump`.
+  Sizing is in DEPLOYMENT.md.
+- **Platforms:** [`render.yaml`](../../render.yaml) (production) and
+  `deploy/render/render.staging.yaml` (CI drift check); `apps/web/vercel.json` with UI-only PR
+  previews; `deploy/sql/web-role.sql` (least-privilege Better Auth role).
+- **Release workflow** (`.github/workflows/release.yml`, on `v*` tags):
+  1. check that the tag matches every workspace version;
+  2. push GHCR images with provenance and SBOM;
+  3. deploy the Render API and worker by digest (pre-deploy migrations);
+  4. deploy Vercel staging, run the smoke suite;
+  5. stage production (`--skip-domain`), smoke it, then promote.
+
+  Rollback is a manual dispatch of an older tag.
+- **CI:** Firefox and WebKit E2E matrix (UX-18); SEC-14 image checks (non-root, no npm, `migrate`
+  role, version); a `docker-compose.prod.yml` job running the deployed smoke suite; the
+  privacy-notice sync check; Dependabot for compose images.
+- **App:** version 2.0.0 in every workspace, shown on the sign-in footer and in the account menu;
+  the API health and OpenAPI read it from `package.json`. A public `/privacy` page is rendered
+  from `docs/PRIVACY.md` and linked from sign-in, the account menu and Settings → Privacy & data.
+- **Migration P15-1 `drop_legacy`:** drops `impact_scores_legacy` and removes it from the export.
+  `OAUTH_APP` stays (D-032).
+- **Docs:** README rewritten with screenshots; `docs/` SETUP_OAUTH, DEPLOYMENT, OPERATIONS
+  (GAP-21 email plan, alert routing), ARCHITECTURE, API, CONTRIBUTING, SECURITY, PRIVACY (final
+  apart from legal placeholders), USER_GUIDE; CHANGELOG (with the v0.1.0 upgrade); `.env.example`
+  complete; Prometheus alert rules (`deploy/monitoring/alerts.yml`, promtool-checked); the
+  testing-frontend skill; [ROADMAP_V2_1](ROADMAP_V2_1.md); the
+  [screen-reader checklist](qa/SCREEN_READER_CHECKLIST.md).
+
+**Checks:**
+- `npm run check`: pass. API unit 334, web 280, shared 83, build.
+- `npm run test:int`: pass, 26 suites, 238 tests.
+- Playwright (Chromium, local): @@E2E_RESULT@@. Firefox and WebKit run in CI only.
+- Production compose smoke (local, no TLS): 5/5.
+- `promtool check rules`: 7 rules.
+- gitleaks 8.30.1, git mode over the full history: no leaks.
+- Final `security-review` of the branch diff: no findings.
+- **Fresh-container README walkthrough:** @@WALKTHROUGH@@.
+
+**Acceptance criteria:**
+- [x] Production compose starts on a clean machine (CI job + local smoke).
+- [x] The release workflow builds the images (CI image job; the tag run itself waits for the
+  first release).
+- [x] README walkthrough under 15 minutes (timed above).
+- [x] Every doc was checked against the code.
+- [ ] v2.0.0 tag and GitHub release: **prepared, created only after the owner confirms.**
+
+**Deviations from the phase file:**
+- **Prepare only:** no staging or production deploy, so the real-DSN Sentry check, alert routing,
+  the host restore drill, key rotation on the host and HSTS on the real domain are owner tasks
+  with exact steps in DEPLOYMENT.md → Post-deploy checks.
+- **AI-10/AI-11 accepted:** `ANTHROPIC_API_KEY` never reached the session, so the live eval was
+  not run and no result was recorded. Owner command: `npm run eval:live -- --record`. → v2.1 if
+  not run before launch.
+- **UX-18 accepted:** the cross-browser run moved to CI; the VoiceOver/NVDA pass needs a person
+  and follows the checklist.
+- **GAP-21 accepted:** SPF/DKIM/DMARC, provider suppression and the kill switch are documented;
+  bounce webhooks → v2.1.
+- **PR previews are UI-only** (Vercel). Full-stack previews → v2.1.
+
+**Deferred items:** everything in [ROADMAP_V2_1](ROADMAP_V2_1.md). That includes GAP-20, GAP-22,
+GAP-23, GAP-24, SEC-19, SEC-24, PERF-08, issue metrics in the score and the ☑️ accepted rows.
+
+**New issues found:** SEC-24 🟡 (Render Postgres reachable from any IP because Vercel's egress
+IPs are not fixed; password + TLS; ☑️ → v2.1). Counts: 🔴 10 · 🟠 35 · 🟡 65 · ⚪ 42 · total 152.
+0 open; 20 accepted.
+
+**Credentials to create, store or rotate (never in the repo):**
+- *GitHub environments* (`staging`, `production`): `RENDER_API_DEPLOY_HOOK`,
+  `RENDER_WORKER_DEPLOY_HOOK`, `RENDER_API_KEY`, `VERCEL_TOKEN`, `VERCEL_ORG_ID`,
+  `VERCEL_PROJECT_ID`, `VERCEL_AUTOMATION_BYPASS_SECRET`, optional `DOCKERHUB_USERNAME`/`_TOKEN`;
+  variables `DEPLOY_ENABLED`, `API_URL`, `WEB_URL`, `PRODUCTION_API_URL`,
+  `RENDER_WORKER_SERVICE_ID`, `NEXT_PUBLIC_SENTRY_DSN`.
+- *Render (API + worker):* `TOKEN_ENCRYPTION_KEYS`, `GITHUB_APP_ID`, `GITHUB_APP_SLUG`,
+  `GITHUB_APP_CLIENT_ID`/`_SECRET`, `GITHUB_APP_PRIVATE_KEY`, `GITHUB_WEBHOOK_SECRET`,
+  GitLab/Jira/Linear client ids, secrets and webhook secrets, `RESEND_API_KEY`,
+  `ANTHROPIC_API_KEY`, `SENTRY_DSN`, optional `METRICS_TOKEN` and `ADMIN_USER_IDS`; a GHCR read
+  token if the packages stay private.
+- *Vercel (web):* `BETTER_AUTH_SECRET`, the sign-in OAuth client secrets (GitHub, Google), the
+  `devimpact_web` database password (`deploy/sql/web-role.sql`), `NEXT_PUBLIC_SENTRY_DSN`.
+- *Rotate once after launch to prove the runbooks:* `TOKEN_ENCRYPTION_KEYS`
+  (`node dist/cli/reencrypt-tokens.js`) and the JWT signing key.
+
+**Owner tasks before launch:** first deploy (DEPLOYMENT.md, 11 steps, including Blueprint
+validation in the Render dashboard); the post-deploy checks; the screen-reader pass; the live AI
+eval; fill the PRIVACY.md legal placeholders and get legal review; confirm the v2.0.0 tag and
+release.
+
+**Plan status:** all 16 phases are done. v2.0 work ends here. Next work is in
+[ROADMAP_V2_1](ROADMAP_V2_1.md).

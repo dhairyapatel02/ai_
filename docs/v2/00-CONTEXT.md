@@ -414,3 +414,33 @@ raw-JSON documents (UX-03/04), no tests/lint/CI (DEBT-02/03).
 - **No product analytics** in v2.0 (D-031).
 - **Tests:** Playwright 57. The heavy seed is `npm run db:seed:heavy` (`heavy@devimpact.dev`,
   12 months). The perf scripts are in `apps/api/test/perf/`.
+
+### After Phase 15 (2026-12-11) — v2.0.0 release prepared
+- **Version:** 2.0.0 in every workspace. The web app shows it on the sign-in footer and in the
+  account menu; `/api/health` and OpenAPI read it from `apps/api/package.json`. CHANGELOG.md
+  follows Keep a Changelog.
+- **Hosting (D-032, ADR-0015):** Vercel serves the web app; Render serves the API, worker,
+  Postgres and Key Value (`render.yaml`; staging copy in `deploy/render/render.staging.yaml`,
+  drift-checked in CI). PR previews are UI-only. Domains in the docs are placeholders under
+  `devimpact.example.com`. Self-hosting is `docker-compose.prod.yml` with Caddy and must keep
+  working.
+- **Images:** non-root, no npm, digest-pinned bases. One API image, three roles: API,
+  `node dist/worker.js`, `migrate` (migrations no longer run on start). Operator commands ship as
+  `node dist/cli/<name>.js`; the npm script names are unchanged for development.
+- **Release:** pushing a `v*` tag runs `.github/workflows/release.yml`. It checks the versions,
+  pushes GHCR images, deploys Render by digest, deploys and smoke-tests Vercel staging, then
+  stages, smoke-tests and promotes production. Rollback is a manual dispatch of an older tag.
+  Deploy steps run only when the `DEPLOY_ENABLED` variable is set.
+- **CI additions:** Firefox/WebKit E2E matrix, image checks (SEC-14), a production-compose smoke
+  job, the privacy-notice sync check.
+- **Privacy:** `docs/PRIVACY.md` is the source of the public `/privacy` page
+  (`npm run sync:privacy` regenerates `apps/web/src/content/privacy-notice.ts`; CI fails on
+  drift). Legal placeholders in brackets remain for the owner.
+- **Docs:** user and operator docs live in `docs/` (SETUP_OAUTH, DEPLOYMENT, OPERATIONS,
+  ARCHITECTURE, API, CONTRIBUTING, SECURITY, PRIVACY, USER_GUIDE). Alert rules are in
+  `deploy/monitoring/alerts.yml`.
+- **Schema:** `impact_scores_legacy` dropped (P15-1). `OAUTH_APP` remains.
+- **Issues:** 0 open; 20 accepted (☑️) with reasons, including AI-10/AI-11 (live eval not run:
+  no key in the session) and SEC-24 (public Render Postgres endpoint). Counts: 🔴 10 · 🟠 35 ·
+  🟡 65 · ⚪ 42 · total 152.
+- **The V2 plan is complete.** New work starts from [`ROADMAP_V2_1.md`](./ROADMAP_V2_1.md).
