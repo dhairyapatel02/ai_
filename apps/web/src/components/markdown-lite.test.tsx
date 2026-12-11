@@ -58,6 +58,6 @@ describe('MarkdownLite (P15 privacy notice)', () => {
     }
     const tables = screen.getAllByRole('table');
     expect(tables.length).toBeGreaterThan(3);
-    expect(within(tables[0] as HTMLElement).getAllByRole('columnheader').length).toBe(3);
+    expect(within(tables[0]).getAllByRole('columnheader').length).toBe(3);
   });
 });

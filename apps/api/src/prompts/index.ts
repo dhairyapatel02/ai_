@@ -7,8 +7,8 @@ import { RESUME_PROMPT } from './resume.v2';
 
 /**
  * Current prompt version per generator. To ship a new version: copy `<name>.vN.ts` to
- * `<name>.v(N+1).ts`, bump `version`, edit, and point the entry below at it (README → AI
- * configuration). Old versions stay in git history; existing documents keep their stored
+ * `<name>.v(N+1).ts`, bump `version`, edit, and point the entry below at it (docs/CONTRIBUTING.md →
+ * Conventions). Old versions stay in git history; existing documents keep their stored
  * `promptVersion`, and new requests miss the cache because the version is part of `inputHash`.
  */
 export const PROMPTS = {

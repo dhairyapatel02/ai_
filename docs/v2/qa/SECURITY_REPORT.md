@@ -22,8 +22,8 @@ Method:
 | ID | Sev | Finding | Fix | Test |
 |---|---|---|---|---|
 | SEC-08 | 🟠 | Web had no CSP (API had helmet since P05) | Nonce-based CSP per request in `proxy.ts`: `script-src 'self' 'nonce-…' 'strict-dynamic'`, no `unsafe-eval`, `frame-ancestors 'none'`, `object-src 'none'`, `base-uri 'self'`, `connect-src` limited to the app, the API and (when set) the error tracker origins. Static headers: `X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy`, HSTS in production over HTTPS. Zod runs `jitless` so nothing needs `eval` | `security-headers.test.ts`; Lighthouse best practices 100 with 0 CSP violations on 13 pages; full E2E suite under the CSP |
-| SEC-16 | 🟡 | Legacy v0.1 users (unverified local email) could not link automatically | Policy: an operator verifies the email out of band and runs `npm run legacy:verify-email -w apps/api -- <email>`; then normal linking works. Documented in README → Security | Script refuses unknown users and users who already have a social sign-in; idempotent |
-| SEC-17 | ⚪ | No `trust proxy`: behind a load balancer every anonymous client shared one rate-limit bucket | `TRUST_PROXY_HOPS` (default 0): Express trusts exactly that many hops, so the IP-keyed `public` class sees the client address | Config only; README → Operations |
+| SEC-16 | 🟡 | Legacy v0.1 users (unverified local email) could not link automatically | Policy: an operator verifies the email out of band and runs `npm run legacy:verify-email -w apps/api -- <email>`; then normal linking works. Documented in docs/OPERATIONS.md → Admin tasks | Script refuses unknown users and users who already have a social sign-in; idempotent |
+| SEC-17 | ⚪ | No `trust proxy`: behind a load balancer every anonymous client shared one rate-limit bucket | `TRUST_PROXY_HOPS` (default 0): Express trusts exactly that many hops, so the IP-keyed `public` class sees the client address | Config only; docs/OPERATIONS.md, docs/DEPLOYMENT.md |
 | SEC-18 | 🟡 | Production could start without webhook secrets | Production env validation requires `GITHUB_WEBHOOK_SECRET` once the GitHub App is configured, and ≥ 20 characters for every webhook secret that is set | `env.spec.ts` |
 | SEC-20 | 🟡 | The request logger serialised all request headers. Webhook secrets (`X-Gitlab-Token`), signatures and cookies could reach the logs | Header **allow-list**: host, user agent, content type and length, accept, origin, referer, request and trace ids, provider event and delivery ids. Everything else is dropped; `authorization` and `cookie` only show as `[REDACTED]` | `security-p14.int-spec.ts` log grep: sends real-looking tokens through three providers, four webhooks, unsubscribe and a forged JWT, then asserts none appears in the captured logs |
 | SEC-21 | 🟡 | GitHub push webhooks matched the user by `author.username`. That field comes from the commit author **email**, which anyone can set. A forged push could trigger syncs of another user's repositories | Push events only touch repositories the integration already syncs; payload content is never trusted (it only schedules an incremental sync, which reads from GitHub with the user's own token) | Regression test in `webhooks.int-spec.ts` |
@@ -124,7 +124,7 @@ on every PR.
 - Set `TRUST_PROXY_HOPS` to the number of proxies in front of the API.
 - Serve over HTTPS so HSTS is sent.
 - Set `METRICS_TOKEN` and `ADMIN_USER_IDS` only on hosts where the ops surfaces should exist.
-- Register the real provider apps with the minimum scopes listed in README → Integrations, and
+- Register the real provider apps with the minimum scopes listed in docs/SETUP_OAUTH.md, and
   set webhook secrets of ≥ 20 random characters.
 - Rotate the token encryption key and the auth signing key once after launch to prove the
   runbooks on production infrastructure.

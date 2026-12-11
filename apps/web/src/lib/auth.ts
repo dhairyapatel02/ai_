@@ -34,7 +34,7 @@ function createAuth() {
       // is verified and the local user's email is verified too (SEC-22, P14): no
       // `trustedProviders`, which would skip the provider-side check and let a GitHub account
       // with an unverified primary email take over a Google-verified account. Legacy v0.1 users
-      // (unverified local emails) are linked by an operator: SEC-16 policy, README → Security.
+      // (unverified local emails) are linked by an operator: SEC-16 policy, docs/OPERATIONS.md → Admin tasks.
       accountLinking: { enabled: true, trustedProviders: [], requireLocalEmailVerified: true },
     },
     session: { expiresIn: 30 * DAY, updateAge: DAY },

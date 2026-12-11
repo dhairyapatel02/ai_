@@ -200,6 +200,20 @@ to `docs/v2/screenshots/`.
 - **Prompts:** a prompt change is a new version file in `apps/api/src/prompts/` plus refreshed eval
   recordings; `npm test` fails while recordings are for an older version.
 
+### View tests
+
+Web view tests mock `@/lib/api/browser` with `apps/web/test/api-mock.tsx` (a route table feeding
+the real hooks and Zod schemas) and use responses captured from the seeded demo user in
+`apps/web/test/fixtures-p10/` … `fixtures-p13/`. Refresh fixtures after `npm run db:seed` and
+`npm run build --workspace=apps/api`:
+
+```bash
+cd apps/api && npx tsx test/utils/capture-fixtures.ts ../web/test/fixtures-p13 "<name>=<api path>"
+```
+
+It starts the built API against a local JWKS and signs a demo-user token; `{gitlab}`, `{jira}`,
+`{linear}` and `{issue}` in a path are replaced by the seeded ids.
+
 ### Adding a page
 
 1. `src/app/(app)/<route>/page.tsx`: a Server Component exporting `metadata` that renders a client

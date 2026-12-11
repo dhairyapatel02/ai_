@@ -41,6 +41,8 @@ export default tseslint.config(
             'apps/api/test/*.cjs',
             'apps/api/test/utils/*.mjs',
           ],
+          // P15 added two repo scripts (docs sync, Blueprint drift) past the default of 8.
+          maximumDefaultProjectFileMatchCount_THIS_WILL_SLOW_DOWN_LINTING: 16,
         },
         tsconfigRootDir: import.meta.dirname,
       },
