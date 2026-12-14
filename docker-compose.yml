@@ -49,7 +49,7 @@ x-api-env: &api-env
 
 services:
   postgres:
-    image: postgres:16.16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+    image: postgres:19.0-alpine@sha256:5ff02674c0b20dbb699e58729e56619dec69c9f3f691f303b629c0326f552c89
     environment:
       POSTGRES_USER: devimpact
       POSTGRES_PASSWORD: devimpact_password
